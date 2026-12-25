@@ -119,6 +119,9 @@
           <span id="craftBadge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#e11d48] text-white text-xs leading-4 text-center font-bold">!</span>
         </button>
         <button id="btnBag" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎒 กระเป๋า</button>
+        <button id="btnMap" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🗺️ แผนที่</button>
+        <button id="btnBestiary" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📒 สมุดมอน</button>
+        <button id="btnStyle" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">👗 ชุด/ผู้ช่วย</button>
         <button id="btnStory" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📖 เนื้อเรื่อง</button>
         <button id="btnQuest" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📜 เควสต์</button>
         <button id="btnAudio" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🔊 เสียง</button>
@@ -281,6 +284,9 @@
         <span><b>E</b> คุย/เปิด</span>
         <span><b>V</b> คราฟของ</span>
         <span><b>I</b> กระเป๋า</span>
+        <span><b>M</b> แผนที่</span>
+        <span><b>B</b> สมุดมอน</span>
+        <span><b>T</b> ชุด/ผู้ช่วย</span>
       </div>
     </footer>
   </div>
@@ -348,6 +354,9 @@
     btnStory: document.getElementById('btnStory'),
     btnQuest: document.getElementById('btnQuest'),
     btnBag: document.getElementById('btnBag'),
+    btnMap: document.getElementById('btnMap'),
+    btnBestiary: document.getElementById('btnBestiary'),
+    btnStyle: document.getElementById('btnStyle'),
     btnAudio: document.getElementById('btnAudio'),
     btnJukebox: document.getElementById('btnJukebox'),
     btnCrt: document.getElementById('btnCrt'),
@@ -1599,7 +1608,31 @@
   // Fix lowercase 'k' typo guard in mio sprite cleanly by replacing row 2
   NPC_SPRITES.mio[2] = '..KbYbbbbYbK....';
 
-  function drawPixelSprite(targetCtx, map, x, y, scale = 1, flipX = false, tint = null) {
+  // Floating Companion Sprites (scale 2 = 16x16)
+  const COMPANION_SPRITES = {
+    sakuraspirit0: [
+      '..P..P..',
+      '.PWWPWP.',
+      'PWWKWKWP',
+      'PWWWWWPP',
+      '.PWWYWP.',
+      '..PPPP..',
+      '.P....P.',
+      '........',
+    ],
+    sakuraspirit1: [
+      '.P....P.',
+      '.PWWPWP.',
+      'PWWKWKWP',
+      'PWWWWWPP',
+      '.PWWYWP.',
+      '..PPPP..',
+      '...PP...',
+      '........',
+    ],
+  };
+
+  function drawPixelSprite(targetCtx, map, x, y, scale = 1, flipX = false, tint = null, paletteOverrides = null) {
     const rows = map.length;
     const cols = map[0].length;
     const rx = Math.round(x);
@@ -1608,7 +1641,7 @@
       const row = map[r];
       for (let c = 0; c < cols; c++) {
         const ch = row[c];
-        const col = PALETTE[ch];
+        const col = (paletteOverrides && paletteOverrides[ch]) || PALETTE[ch];
         if (!col) continue;
         targetCtx.fillStyle = tint || col;
         const dc = flipX ? (cols - 1 - c) : c;
@@ -1620,7 +1653,8 @@
   function renderDialoguePortrait(portraitKey) {
     dlgPCtx.clearRect(0, 0, 16, 16);
     const map = PORTRAITS[portraitKey] || PORTRAITS.narrator;
-    drawPixelSprite(dlgPCtx, map, 0, 0, 1, false);
+    const pal = portraitKey === 'mina' ? getActiveCostumePalette() : null;
+    drawPixelSprite(dlgPCtx, map, 0, 0, 1, false, null, pal);
   }
 
   drawPixelSprite(pCtx, PORTRAITS.mina, 0, 0, 1, false);
@@ -1672,6 +1706,29 @@
     { id: 'catears',       cat: 'hat',    cost: { fur: 3, gear: 2 }, desc: 'DEF +4, MP +22, คริ +10% · หูแมวเรืองแสง!' },
     { id: 'mooncrown',     cat: 'hat',    cost: { crystal: 1, page: 3, stone: 2 }, desc: 'DEF +7, MP +40, คริ +16% · มงกุฎทองสุดอลัง!' },
   ];
+
+  // Costumes (Palette Overrides on Mina Sprite & Portraits)
+  const COSTUMES = {
+    sailor: { id: 'sailor', name: 'ชุดกะลาสี', icon: '🎀', desc: 'ชุดนักเรียนดั้งเดิมของน้องมีนา', unlockHint: 'เริ่มต้น', palette: null },
+    gym:    { id: 'gym',    name: 'ชุดพละ',    icon: '🏃', desc: 'เสื้อพละขาวแถบแดง-ฟ้าคล่องตัว', unlockHint: 'ถึง Lv.2 หรือเข้าห้องสมุดต้องห้าม', palette: { W: '#ffffff', w: '#e2e8f0', N: '#be123c', n: '#881337', R: '#38bdf8', r: '#0284c7' } },
+    kendo:  { id: 'kendo',  name: 'ชุดเคนโด้', icon: '🥋', desc: 'ชุดชมรมเคนโด้สีกรมท่าขลิบทอง', unlockHint: 'สำเร็จเควสต์รุ่นพี่เร็น (บทที่ 1)', palette: { W: '#1e3a8a', w: '#172554', N: '#0f172a', n: '#020617', R: '#fde047', r: '#ca8a04' } },
+    miko:   { id: 'miko',   name: 'ชุดมิโกะ',  icon: '⛩️', desc: 'ชุดมิโกะขาว-แดงศักดิ์สิทธิ์แห่งศาลเจ้า', unlockHint: 'พบยูอิที่ศาลเจ้าจันทร์เพ็ญ', palette: { W: '#fffbeb', w: '#fef3c7', N: '#dc2626', n: '#991b1b', R: '#f59e0b', r: '#b45309' } },
+  };
+
+  // Unlockable Flying Companions
+  const COMPANIONS = {
+    sakuraspirit: { id: 'sakuraspirit', name: 'ภูตซากุระ',          icon: '🌸', desc: 'บินตามยิงกลีบซากุระ + ดูดของดรอประยะ 105px', unlockHint: 'ถึง Lv.2 หรือจบเควสต์รุ่นพี่เร็น', magnet: 105, goldBonus: 0, fireInterval: 2.1, dmgMult: 0.48, projKind: 'comp_petal' },
+    kuroneko:     { id: 'kuroneko',     name: 'แมวกวักคุโระเนโกะ', icon: '🐱', desc: 'ยิงเหรียญนำโชค + ดูดของ 125px + เงิน +25%', unlockHint: 'จบเควสต์คุโระเนโกะ หรือพบยูอิที่ศาลเจ้า', magnet: 125, goldBonus: 0.25, fireInterval: 1.85, dmgMult: 0.65, projKind: 'comp_coin' },
+  };
+
+  const ZONE_ORDER = ['schoolyard', 'library', 'street', 'shrine', 'rooftop'];
+  const ZONE_MAP_INFO = {
+    schoolyard: { icon: '🏫', warpX: 360, note: '🏪 ร้านป้าสมศรี · ⚒️ โต๊ะคราฟมิโอะ · ดรอป: 💧 📜' },
+    library:    { icon: '📚', warpX: 230, note: 'ลุงบรรณารักษ์ · ดรอป: 🪨 ⚙️ 📜' },
+    street:     { icon: '🏮', warpX: 260, note: 'คุโระเนโกะ · ดรอป: 🐾 ⚙️ 🪨' },
+    shrine:     { icon: '⛩️', warpX: 120, note: 'ยูอิ · บอส 1 ราชาข้อสอบ · ดรอป: 💎' },
+    rooftop:    { icon: '⏰', warpX: 120, note: 'บอสใหญ่ จอมมารระฆัง · ดรอป: 💎 ⚙️' },
+  };
 
   const SHOP_ITEMS = [
     { id: 'milk', name: 'นมสตรอว์เบอร์รี', icon: '🍓', type: 'consumable', price: 15, desc: 'ฟื้นฟู HP +55 (กด H ดื่มได้ทันที)' },
@@ -1920,6 +1977,12 @@
       hasHitThisSwing: new Set(),
       dashTimer: 0, dashCooldown: 0, invulnTimer: 0, animTime: 0,
       afterimages: [],
+      // Costumes, Visible Armor & Companion
+      costumeId: 'sailor',
+      unlockedCostumes: ['sailor'],
+      showArmorVisual: true,
+      companionId: null,
+      unlockedCompanions: [],
       badgeEarned: false,
     };
   }
@@ -1958,6 +2021,10 @@
     quests: makeInitialQuests(),
     storyFlags: makeInitialStoryFlags(),
     openedChests: {},
+    visitedZones: { schoolyard: true },
+    bestiary: {},
+    bestiaryFilter: 'all',
+    companion: { x: 48, y: GROUND_Y - 40, facing: 1, anim: 0, fireTimer: 1.0 },
     bossDefeated: false,
     clockBossDefeated: false,
     enemies: [],
@@ -2056,6 +2123,53 @@
     bannerTimeout = setTimeout(() => ui.chapterBanner.classList.add('hidden'), 3500);
   }
 
+  function getActiveCostumePalette() {
+    const cid = (typeof state !== 'undefined' && state.player && state.player.costumeId) || 'sailor';
+    const c = COSTUMES[cid];
+    return c ? c.palette : null;
+  }
+
+  function renderMinaHudPortrait() {
+    pCtx.clearRect(0, 0, 16, 16);
+    drawPixelSprite(pCtx, PORTRAITS.mina, 0, 0, 1, false, null, getActiveCostumePalette());
+  }
+
+  function checkStyleAndCompanionUnlocks(silent = false) {
+    const p = state.player;
+    if (!Array.isArray(p.unlockedCostumes)) p.unlockedCostumes = ['sailor'];
+    if (!Array.isArray(p.unlockedCompanions)) p.unlockedCompanions = [];
+
+    const unlockCostume = (id) => {
+      if (!COSTUMES[id] || p.unlockedCostumes.includes(id)) return;
+      p.unlockedCostumes.push(id);
+      if (!silent) {
+        audio.sfx('levelup');
+        addPopup(p.x + 11, p.y - 34, `ปลดล็อกชุด: ${COSTUMES[id].name}!`, '#f9a8d4');
+      }
+    };
+    const unlockCompanion = (id) => {
+      if (!COMPANIONS[id] || p.unlockedCompanions.includes(id)) return;
+      p.unlockedCompanions.push(id);
+      if (p.companionId === null) {
+        p.companionId = id;
+        state.companion.x = p.x - 22;
+        state.companion.y = p.y - 6;
+        state.companion.fireTimer = 0.9;
+      }
+      if (!silent) {
+        audio.sfx('levelup');
+        addPopup(p.x + 11, p.y - 46, `ผู้ช่วยใหม่: ${COMPANIONS[id].name}!`, '#c4b5fd');
+      }
+    };
+
+    if (p.level >= 2 || state.visitedZones.library) unlockCostume('gym');
+    if (state.quests.q1 && state.quests.q1.completed) unlockCostume('kendo');
+    if (state.storyFlags.shrineYuiMet || state.visitedZones.shrine) unlockCostume('miko');
+
+    if (p.level >= 2 || (state.quests.q1 && state.quests.q1.completed)) unlockCompanion('sakuraspirit');
+    if ((state.quests.q2 && state.quests.q2.completed) || state.storyFlags.shrineYuiMet) unlockCompanion('kuroneko');
+  }
+
   function saveGame() {
     try {
       const p = state.player;
@@ -2066,12 +2180,17 @@
           hp: p.hp, mp: p.mp, gold: p.gold, milk: p.milk, melonpan: p.melonpan,
           weaponId: p.weaponId, armorId: p.armorId, hatId: p.hatId, accessoryId: p.accessoryId,
           ownedGear: p.ownedGear, materials: p.materials, badgeEarned: p.badgeEarned,
+          costumeId: p.costumeId, unlockedCostumes: p.unlockedCostumes,
+          showArmorVisual: p.showArmorVisual, companionId: p.companionId,
+          unlockedCompanions: p.unlockedCompanions,
         },
         quests: state.quests,
         storyFlags: state.storyFlags,
         openedChests: state.openedChests,
         bossDefeated: state.bossDefeated,
         clockBossDefeated: state.clockBossDefeated,
+        visitedZones: state.visitedZones,
+        bestiary: state.bestiary,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       return true;
@@ -2087,9 +2206,19 @@
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const data = JSON.parse(raw);
-      state.player = makeInitialPlayer();
-      Object.assign(state.player, data.player);
-      state.player.materials = { ...makeInitialPlayer().materials, ...(data.player.materials || {}) };
+      const basePlayer = makeInitialPlayer();
+      state.player = basePlayer;
+      Object.assign(state.player, data.player || {});
+      state.player.materials = { ...makeInitialPlayer().materials, ...((data.player && data.player.materials) || {}) };
+      state.player.unlockedCostumes = Array.isArray(data.player && data.player.unlockedCostumes)
+        ? [...new Set(['sailor', ...data.player.unlockedCostumes.filter(id => COSTUMES[id])])]
+        : ['sailor'];
+      state.player.costumeId = (data.player && COSTUMES[data.player.costumeId]) ? data.player.costumeId : 'sailor';
+      state.player.showArmorVisual = (data.player && typeof data.player.showArmorVisual === 'boolean') ? data.player.showArmorVisual : true;
+      state.player.unlockedCompanions = Array.isArray(data.player && data.player.unlockedCompanions)
+        ? [...new Set(data.player.unlockedCompanions.filter(id => COMPANIONS[id]))]
+        : [];
+      state.player.companionId = (data.player && COMPANIONS[data.player.companionId]) ? data.player.companionId : null;
       state.player.maxHp = getMaxHp();
       state.player.maxMp = getMaxMp();
       state.player.hp = Math.min(state.player.hp, state.player.maxHp);
@@ -2099,7 +2228,22 @@
       state.openedChests = data.openedChests || {};
       state.bossDefeated = !!data.bossDefeated;
       state.clockBossDefeated = !!data.clockBossDefeated;
+      state.visitedZones = { schoolyard: true, ...(data.visitedZones || {}) };
+      if (data.zoneId && ZONES[data.zoneId]) state.visitedZones[data.zoneId] = true;
+      if (state.storyFlags.libraryIntroDone) state.visitedZones.library = true;
+      if (state.storyFlags.streetIntroDone) state.visitedZones.street = true;
+      if (state.storyFlags.shrineYuiMet || state.bossDefeated) state.visitedZones.shrine = true;
+      if (state.storyFlags.rooftopIntroDone || state.clockBossDefeated) state.visitedZones.rooftop = true;
+      state.bestiary = (data.bestiary && typeof data.bestiary === 'object') ? { ...data.bestiary } : {};
+      if (state.bossDefeated) {
+        state.bestiary.boss = { seen: true, kills: Math.max(1, (state.bestiary.boss && state.bestiary.boss.kills) || 0) };
+      }
+      if (state.clockBossDefeated) {
+        state.bestiary.clockboss = { seen: true, kills: Math.max(1, (state.bestiary.clockboss && state.bestiary.clockboss.kills) || 0) };
+      }
+      checkStyleAndCompanionUnlocks(true);
       enterZone(data.zoneId || 'schoolyard', state.player.x, true);
+      renderMinaHudPortrait();
       return true;
     } catch (_) { return false; }
   }
@@ -2194,18 +2338,36 @@
     }
   }
 
+  const ENEMY_DEFS = {
+    slime:     { name: 'สไลม์หมึก',          w: 30, h: 22, hp: 36,  atk: 10, exp: 16,  gold: 10,  speed: 38, fly: false },
+    book:      { name: 'สมุดข้อสอบบิน',       w: 30, h: 16, hp: 30,  atk: 12, exp: 20,  gold: 13,  speed: 52, fly: true },
+    golem:     { name: 'โกเล็มพจนานุกรม',     w: 32, h: 26, hp: 74,  atk: 17, exp: 34,  gold: 20,  speed: 32, fly: false },
+    candle:    { name: 'ภูตเทียนไข',          w: 28, h: 24, hp: 46,  atk: 15, exp: 30,  gold: 18,  speed: 48, fly: true, shooter: true },
+    cat:       { name: 'แมวเงา',              w: 30, h: 22, hp: 60,  atk: 17, exp: 32,  gold: 18,  speed: 72, fly: false },
+    gacha:     { name: 'หุ่นกาชาคลั่ง',       w: 30, h: 22, hp: 72,  atk: 19, exp: 38,  gold: 24,  speed: 30, fly: false, shooter: true },
+    boss:      { name: 'ราชาข้อสอบปีศาจ',     w: 48, h: 46, hp: 380, atk: 24, exp: 180, gold: 180, speed: 66, fly: true, isBoss: true },
+    clockboss: { name: 'จอมมารระฆังกาลเวลา',  w: 48, h: 46, hp: 560, atk: 30, exp: 300, gold: 280, speed: 78, fly: true, isBoss: true },
+  };
+
+  const BESTIARY_LIST = [
+    { type: 'slime',     spriteKey: 'slime0',     zones: ['ลานโรงเรียนยามเย็น'],                                           lore: 'สไลม์ที่ถือกำเนิดจากหมึกปากกาที่หกหลังเลิกเรียน' },
+    { type: 'book',      spriteKey: 'book0',      zones: ['ลานโรงเรียนยามเย็น', 'ห้องสมุดต้องห้าม', 'ถนนการค้าพลบค่ำ'],     lore: 'สมุดการบ้านที่ยังไม่เสร็จและบินไล่กวดนักเรียน' },
+    { type: 'golem',     spriteKey: 'golem0',     zones: ['ห้องสมุดต้องห้าม', 'ดาดฟ้าหอนาฬิกาจันทรา'],                     lore: 'พจนานุกรมยักษ์อัดแน่นด้วยคำศัพท์ แข็งแกร่งและอึดมาก' },
+    { type: 'candle',    spriteKey: 'candle0',    zones: ['ห้องสมุดต้องห้าม', 'ดาดฟ้าหอนาฬิกาจันทรา'],                     lore: 'วิญญาณเทียนไขโบราณที่ยิงลูกไฟสีฟ้าใส่นักสำรวจ' },
+    { type: 'cat',       spriteKey: 'cat0',       zones: ['ถนนการค้าพลบค่ำ'],                                              lore: 'แมวดำจอมซนแห่งตรอกการค้า ว่องไวและชอบกระโจนใส่' },
+    { type: 'gacha',     spriteKey: 'gacha0',     zones: ['ถนนการค้าพลบค่ำ'],                                              lore: 'ตู้กาชาปองต้องคำสาป ยิงแคปซูลสุ่มโจมตีระยะไกล' },
+    { type: 'boss',      spriteKey: 'boss0',      zones: ['ศาลเจ้าจันทร์เพ็ญ'],                                            lore: 'ราชาที่รวมความกังวลสอบตกของนักเรียนรุ่นแล้วรุ่นเล่า' },
+    { type: 'clockboss', spriteKey: 'clockboss0', zones: ['ดาดฟ้าหอนาฬิกาจันทรา'],                                        lore: 'จอมมารผู้หยุดเข็มนาฬิกาไว้ที่ 17:00 น. ตลอดกาล' },
+  ];
+
+  function markBestiarySeen(type) {
+    if (!ENEMY_DEFS[type]) return;
+    if (!state.bestiary[type]) state.bestiary[type] = { seen: false, kills: 0 };
+    state.bestiary[type].seen = true;
+  }
+
   function createEnemy(type, x, yOverride = null) {
-    const defs = {
-      slime:     { name: 'สไลม์หมึก',          w: 30, h: 22, hp: 36,  atk: 10, exp: 16,  gold: 10,  speed: 38, fly: false },
-      book:      { name: 'สมุดข้อสอบบิน',       w: 30, h: 16, hp: 30,  atk: 12, exp: 20,  gold: 13,  speed: 52, fly: true },
-      golem:     { name: 'โกเล็มพจนานุกรม',     w: 32, h: 26, hp: 74,  atk: 17, exp: 34,  gold: 20,  speed: 32, fly: false },
-      candle:    { name: 'ภูตเทียนไข',          w: 28, h: 24, hp: 46,  atk: 15, exp: 30,  gold: 18,  speed: 48, fly: true, shooter: true },
-      cat:       { name: 'แมวเงา',              w: 30, h: 22, hp: 60,  atk: 17, exp: 32,  gold: 18,  speed: 72, fly: false },
-      gacha:     { name: 'หุ่นกาชาคลั่ง',       w: 30, h: 22, hp: 72,  atk: 19, exp: 38,  gold: 24,  speed: 30, fly: false, shooter: true },
-      boss:      { name: 'ราชาข้อสอบปีศาจ',     w: 48, h: 46, hp: 380, atk: 24, exp: 180, gold: 180, speed: 66, fly: true, isBoss: true },
-      clockboss: { name: 'จอมมารระฆังกาลเวลา',  w: 48, h: 46, hp: 560, atk: 30, exp: 300, gold: 280, speed: 78, fly: true, isBoss: true },
-    };
-    const d = defs[type];
+    const d = ENEMY_DEFS[type];
     const startY = yOverride !== null ? yOverride : (d.fly ? 116 : GROUND_Y - d.h);
     return {
       id: Math.random().toString(36).slice(2),
@@ -2221,11 +2383,15 @@
 
   function enterZone(zoneId, spawnX = 82, skipCutscenes = false) {
     state.zoneId = zoneId;
+    state.visitedZones[zoneId] = true;
     const z = ZONES[zoneId];
     state.player.x = spawnX;
     state.player.y = GROUND_Y - state.player.h;
     state.player.vx = 0;
     state.player.vy = 0;
+    state.companion.x = state.player.x - 22;
+    state.companion.y = state.player.y - 6;
+    state.companion.fireTimer = 1.0;
     clearAllInputs(true);
     state.projectiles = [];
     state.particles = [];
@@ -2241,6 +2407,7 @@
     audio.setOverrideTrack(null, false);
     audio.setZone(zoneId);
     addPopup(state.player.x + 11, state.player.y - 14, z.name, '#fde047');
+    checkStyleAndCompanionUnlocks(skipCutscenes);
     updateHud();
 
     if (!skipCutscenes && state.mode === 'playing') {
@@ -2311,6 +2478,7 @@
       state.player.mp = state.player.maxMp;
       audio.sfx('heal');
       addPopup(state.player.x + 11, state.player.y - 16, 'ได้รับ 🍈 x1 & ฟื้นพลังเต็ม!', '#4ade80');
+      checkStyleAndCompanionUnlocks(false);
       saveGame();
       updateHud();
     });
@@ -2449,6 +2617,7 @@
       addPopup(p.x + p.w / 2, p.y - 18, `LEVEL UP! Lv.${p.level}`, '#fde047');
       if (p.level === 3) addPopup(p.x + p.w / 2, p.y - 32, 'ปลดล็อก พายุซากุระ [U/C]!', '#f472b6');
     }
+    checkStyleAndCompanionUnlocks(false);
     updateHud();
   }
 
@@ -2549,6 +2718,7 @@
 
   let modalPrevMode = 'playing';
   let jukeboxVizId = null;
+  let stylePreviewRafId = null;
 
   function openModal(title, html, dismissible = true) {
     clearAllInputs(true);
@@ -2564,6 +2734,7 @@
     if (state.mode === 'modal') {
       ui.modalOverlay.classList.add('hidden');
       if (jukeboxVizId) { cancelAnimationFrame(jukeboxVizId); jukeboxVizId = null; }
+      if (stylePreviewRafId) { cancelAnimationFrame(stylePreviewRafId); stylePreviewRafId = null; }
       const activeBoss = state.enemies.find(e => e.isBoss && e.active);
       audio.setOverrideTrack(activeBoss ? 'boss' : null, activeBoss ? activeBoss.enraged : false);
       clearAllInputs(false);
@@ -2862,6 +3033,349 @@
     });
   }
 
+  // =========================================================================
+  // WORLD MAP & FAST TRAVEL MODAL (M)
+  // =========================================================================
+  function openWorldMapModal() {
+    let totalChests = 0;
+    let totalOpened = 0;
+    for (const zid of ZONE_ORDER) {
+      const chs = ZONES[zid].chests || [];
+      totalChests += chs.length;
+      totalOpened += chs.filter(c => state.openedChests[c.id]).length;
+    }
+    const isTitle = state.mode === 'title' || (state.mode === 'modal' && modalPrevMode === 'title');
+
+    const zoneCards = ZONE_ORDER.map((zid, idx) => {
+      const z = ZONES[zid];
+      const info = ZONE_MAP_INFO[zid];
+      const visited = !!state.visitedZones[zid];
+      const isHere = state.zoneId === zid && !isTitle;
+      const chTotal = (z.chests || []).length;
+      const chDone = (z.chests || []).filter(c => state.openedChests[c.id]).length;
+      const chestBadge = chDone >= chTotal
+        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40">📦 หีบ ${chDone}/${chTotal} ✓</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/35">📦 หีบ ${chDone}/${chTotal}</span>`;
+      let bossBadge = '';
+      if (z.bossType === 'boss') {
+        bossBadge = state.bossDefeated
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40">👑 ปราบบอสแล้ว</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-300 border border-rose-500/40">⚠️ บอส: ราชาข้อสอบ</span>';
+      } else if (z.bossType === 'clockboss') {
+        bossBadge = state.clockBossDefeated
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40">👑 ปราบบอสใหญ่แล้ว</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-rose-950/70 text-rose-300 border border-rose-500/40">⚠️ บอสใหญ่: จอมมารระฆัง</span>';
+      }
+
+      let actionBtn = '';
+      if (isHere) {
+        actionBtn = '<span class="px-2.5 py-1 rounded-lg bg-[#e11d48]/25 border border-[#fda4af] text-[#fda4af] text-xs font-bold">📍 อยู่ที่นี่</span>';
+      } else if (visited && !isTitle) {
+        actionBtn = `<button data-warp="${zid}" class="px-2.5 py-1 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white border border-[#93c5fd] text-xs font-bold cursor-pointer">⚡ วาร์ปไปที่นี่</button>`;
+      } else if (visited && isTitle) {
+        actionBtn = '<span class="px-2 py-1 rounded-lg bg-white/10 text-white/60 text-xs">เข้าเกมก่อนวาร์ป</span>';
+      } else {
+        actionBtn = '<span class="px-2 py-1 rounded-lg bg-white/5 border border-white/10 text-white/40 text-xs">🔒 ยังไม่เคยไป</span>';
+      }
+
+      return `
+        <div class="p-2.5 rounded-lg border ${isHere ? 'bg-[#e11d48]/15 border-[#fda4af]' : 'bg-white/5 border-white/10'} space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-[#fff1f2] text-xs sm:text-sm">${info.icon} ด่าน ${idx + 1}: ${z.name}</div>
+              <div class="text-xs text-[#cbd5e1] mt-0.5">${info.note}</div>
+            </div>
+            <div class="shrink-0">${actionBtn}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-xs">${chestBadge}${bossBadge}</div>
+        </div>
+      `;
+    }).join('');
+
+    const quickSchoolBtn = (!isTitle && state.zoneId !== 'schoolyard')
+      ? `<button data-warp="schoolyard" class="w-full py-2 px-3 rounded-lg bg-[#d97706] hover:bg-[#b45309] text-white border border-[#fcd34d] font-bold text-xs cursor-pointer">🏫 วาร์ปกลับลานโรงเรียนทันที (ร้านป้าสมศรี & โต๊ะคราฟมิโอะ)</button>`
+      : '';
+
+    openModal('🗺️ แผนที่โลก & วาร์ปด่วน (Fast Travel)', `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/30 border border-white/10 text-xs">
+        <span>หีบสมบัติทั้งหมดที่เก็บแล้ว: <b class="text-[#fde047]">${totalOpened}/${totalChests}</b></span>
+        <span>ด่านที่ปลดล็อก: <b class="text-emerald-300">${ZONE_ORDER.filter(z => state.visitedZones[z]).length}/${ZONE_ORDER.length}</b></span>
+      </div>
+      ${quickSchoolBtn}
+      <div class="space-y-2">${zoneCards}</div>
+    `);
+
+    ui.modalBody.querySelectorAll('[data-warp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const zid = btn.getAttribute('data-warp');
+        if (!ZONES[zid] || !state.visitedZones[zid]) return;
+        closeModal();
+        if (state.mode !== 'playing') return;
+        enterZone(zid, ZONE_MAP_INFO[zid].warpX, true);
+        audio.sfx('dash');
+        spawnParticles(state.player.x + 11, state.player.y + 18, '#fde047', 16, 95);
+        addPopup(state.player.x + 11, state.player.y - 26, `⚡ วาร์ปสู่ ${ZONES[zid].name}!`, '#93c5fd');
+      });
+    });
+  }
+
+  // =========================================================================
+  // BESTIARY / MONSTER DROP GUIDE MODAL (B)
+  // =========================================================================
+  function openBestiaryModal(filterMat = state.bestiaryFilter) {
+    state.bestiaryFilter = filterMat || 'all';
+    const discovered = BESTIARY_LIST.filter(b => state.bestiary[b.type] && state.bestiary[b.type].seen).length;
+    const totalKills = BESTIARY_LIST.reduce((sum, b) => sum + ((state.bestiary[b.type] && state.bestiary[b.type].kills) || 0), 0);
+
+    const filterBtns = [
+      { id: 'all', label: 'ทั้งหมด' },
+      ...Object.values(MATERIALS).map(m => ({ id: m.id, label: `${m.icon} ${m.name}` })),
+    ].map(f => {
+      const active = state.bestiaryFilter === f.id;
+      return `<button data-bf="${f.id}" class="px-2 py-1 rounded-lg border text-xs cursor-pointer ${
+        active ? 'bg-[#e11d48] text-white border-[#fda4af] font-bold' : 'bg-white/10 text-white/80 border-white/15 hover:bg-white/15'
+      }">${f.label}</button>`;
+    }).join('');
+
+    const filtered = BESTIARY_LIST.filter(b => {
+      if (state.bestiaryFilter === 'all') return true;
+      const drops = DROP_TABLES[b.type] || [];
+      return drops.some(d => d.mat === state.bestiaryFilter);
+    });
+
+    const cards = filtered.map(b => {
+      const rec = state.bestiary[b.type] || { seen: false, kills: 0 };
+      const def = ENEMY_DEFS[b.type];
+      const drops = DROP_TABLES[b.type] || [];
+      const dropBadges = drops.map(d => {
+        const m = MATERIALS[d.mat];
+        const qtyTxt = d.min === d.max ? `x${d.min}` : `x${d.min}-${d.max}`;
+        const highlight = state.bestiaryFilter === d.mat ? 'border-[#fde047] bg-amber-900/50 text-[#fde047]' : 'border-white/15 bg-black/35 text-[#e2e8f0]';
+        return `<span class="px-1.5 py-0.5 rounded border text-xs ${highlight}">${m.icon} ${m.name} <b>${Math.round(d.chance * 100)}%</b> (${qtyTxt})</span>`;
+      }).join('');
+
+      return `
+        <div class="p-2.5 rounded-lg bg-white/5 border ${rec.seen ? 'border-white/15' : 'border-white/10 opacity-90'} flex gap-2.5 items-start">
+          <canvas data-bsprite="${b.type}" width="20" height="18" class="pixel w-12 h-11 shrink-0 rounded-lg bg-[#120b24] border border-white/15"></canvas>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-[#fff1f2] text-xs sm:text-sm">${rec.seen ? def.name : '??? (ยังไม่เคยพบ)'}</div>
+              <span class="px-1.5 py-0.5 rounded text-xs shrink-0 ${rec.seen ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/35' : 'bg-white/10 text-white/50'}">
+                ${rec.seen ? `กำจัด ${rec.kills}` : 'ยังไม่พบ'}
+              </span>
+            </div>
+            <div class="text-xs text-[#cbd5e1]">
+              ${rec.seen
+                ? `HP <b>${def.hp}</b> · ATK <b>${def.atk}</b> · EXP <b>${def.exp}</b> · <b class="text-[#f59e0b]">${def.gold}G</b>`
+                : 'ออกสำรวจเพื่อบันทึกสเตตัสของมอนสเตอร์ตัวนี้'}
+            </div>
+            <div class="text-xs text-[#94a3b8] italic">${rec.seen ? b.lore : 'เงาปริศนาที่ยังรอการค้นพบ...'}</div>
+            <div class="text-xs text-[#fde68a]">📍 ${b.zones.join(' · ')}</div>
+            <div class="flex flex-wrap gap-1 pt-0.5">${dropBadges}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    openModal('📒 สมุดภาพมอนสเตอร์ & คู่มือดรอปของ', `
+      <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/30 border border-white/10 text-xs">
+        <span>ค้นพบแล้ว: <b class="text-[#fde047]">${discovered}/${BESTIARY_LIST.length}</b> ชนิด</span>
+        <span>กำจัดสะสม: <b class="text-emerald-300">${totalKills}</b> ตัว</span>
+      </div>
+      <div class="space-y-1">
+        <div class="text-xs text-[#fde047] font-bold">กรองตามวัตถุดิบที่ต้องการฟาร์ม:</div>
+        <div class="flex flex-wrap gap-1.5">${filterBtns}</div>
+      </div>
+      <div class="space-y-2">${cards || '<div class="text-xs text-white/50 text-center py-3">ไม่พบมอนสเตอร์ที่ตรงเงื่อนไข</div>'}</div>
+    `);
+
+    ui.modalBody.querySelectorAll('canvas[data-bsprite]').forEach(cv => {
+      const btype = cv.getAttribute('data-bsprite');
+      const entry = BESTIARY_LIST.find(x => x.type === btype);
+      if (!entry) return;
+      const sprite = ENEMY_SPRITES[entry.spriteKey];
+      if (!sprite) return;
+      const bCtx = cv.getContext('2d');
+      bCtx.imageSmoothingEnabled = false;
+      bCtx.clearRect(0, 0, cv.width, cv.height);
+      const seen = !!(state.bestiary[btype] && state.bestiary[btype].seen);
+      const ox = Math.floor((cv.width - sprite[0].length) / 2);
+      const oy = Math.floor((cv.height - sprite.length) / 2);
+      drawPixelSprite(bCtx, sprite, ox, oy, 1, false, seen ? null : '#3b2d63');
+    });
+
+    ui.modalBody.querySelectorAll('[data-bf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        audio.sfx('coin');
+        openBestiaryModal(btn.getAttribute('data-bf'));
+      });
+    });
+  }
+
+  // =========================================================================
+  // STYLE, COSTUMES, VISIBLE ARMOR & COMPANION MODAL (T)
+  // =========================================================================
+
+  function openStyleModal() {
+    if (stylePreviewRafId) { cancelAnimationFrame(stylePreviewRafId); stylePreviewRafId = null; }
+    const p = state.player;
+    const curCostume = COSTUMES[p.costumeId] || COSTUMES.sailor;
+    const curArmor = getArmor();
+    const curComp = p.companionId ? COMPANIONS[p.companionId] : null;
+
+    const costumeCards = Object.values(COSTUMES).map(c => {
+      const unlocked = p.unlockedCostumes.includes(c.id);
+      const active = p.costumeId === c.id;
+      let btn = '';
+      if (active) {
+        btn = '<span class="px-2 py-1 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40 text-xs font-bold">สวมใส่อยู่ ✓</span>';
+      } else if (unlocked) {
+        btn = `<button data-costume="${c.id}" class="px-2.5 py-1 rounded bg-[#db2777] hover:bg-[#be185d] text-white border border-[#f9a8d4] text-xs font-bold cursor-pointer">เปลี่ยนชุด</button>`;
+      } else {
+        btn = '<span class="px-2 py-1 rounded bg-white/5 text-white/40 border border-white/10 text-xs">🔒 ล็อก</span>';
+      }
+      return `
+        <div class="p-2 rounded-lg border ${active ? 'bg-[#db2777]/20 border-[#f9a8d4]' : 'bg-white/5 border-white/10'} flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-xs text-[#fff1f2]">${c.icon} ${c.name}</div>
+            <div class="text-xs text-[#cbd5e1]">${unlocked ? c.desc : `🔒 ${c.unlockHint}`}</div>
+          </div>
+          <div class="shrink-0">${btn}</div>
+        </div>
+      `;
+    }).join('');
+
+    const compNoneActive = !p.companionId;
+    const compCards = [
+      `
+        <div class="p-2 rounded-lg border ${compNoneActive ? 'bg-white/15 border-[#fde047]' : 'bg-white/5 border-white/10'} flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-xs text-[#fff1f2]">🚫 ไม่ใช้งานผู้ช่วย</div>
+            <div class="text-xs text-[#cbd5e1]">เดินลุยคนเดียว</div>
+          </div>
+          <div class="shrink-0">
+            ${compNoneActive
+              ? '<span class="px-2 py-1 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40 text-xs font-bold">เลือกอยู่ ✓</span>'
+              : '<button data-comp="none" class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">เลือก</button>'}
+          </div>
+        </div>
+      `,
+      ...Object.values(COMPANIONS).map(comp => {
+        const unlocked = p.unlockedCompanions.includes(comp.id);
+        const active = p.companionId === comp.id;
+        let btn = '';
+        if (active) {
+          btn = '<span class="px-2 py-1 rounded bg-emerald-900/70 text-emerald-300 border border-emerald-500/40 text-xs font-bold">ติดตามอยู่ ✓</span>';
+        } else if (unlocked) {
+          btn = `<button data-comp="${comp.id}" class="px-2.5 py-1 rounded bg-[#7c3aed] hover:bg-[#6d28d9] text-white border border-[#c4b5fd] text-xs font-bold cursor-pointer">เรียกใช้</button>`;
+        } else {
+          btn = '<span class="px-2 py-1 rounded bg-white/5 text-white/40 border border-white/10 text-xs">🔒 ล็อก</span>';
+        }
+        return `
+          <div class="p-2 rounded-lg border ${active ? 'bg-[#7c3aed]/25 border-[#c4b5fd]' : 'bg-white/5 border-white/10'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-xs text-[#fff1f2]">${comp.icon} ${comp.name}</div>
+              <div class="text-xs text-[#cbd5e1]">${unlocked ? comp.desc : `🔒 ${comp.unlockHint}`}</div>
+            </div>
+            <div class="shrink-0">${btn}</div>
+          </div>
+        `;
+      }),
+    ].join('');
+
+    openModal('👗 เปลี่ยนชุดน้องมีนา & ผู้ช่วยเดินตาม', `
+      <div class="p-2.5 rounded-lg bg-black/30 border border-white/15 flex items-center gap-3">
+        <canvas id="stylePreviewCanvas" width="72" height="54" class="pixel w-36 h-28 rounded-lg border-2 border-[#fda4af]/70 bg-[#231842] shrink-0"></canvas>
+        <div class="min-w-0 space-y-1 text-xs">
+          <div>ชุดปัจจุบัน: <b class="text-[#f9a8d4]">${curCostume.icon} ${curCostume.name}</b></div>
+          <div>เกราะที่ใส่: <b class="text-[#93c5fd]">${curArmor ? `${curArmor.icon} ${curArmor.name}` : 'ยังไม่มี'}</b></div>
+          <div>หมวกที่ใส่: <b class="text-[#fde047]">${getHat() ? `${getHat().icon} ${getHat().name}` : 'ยังไม่มี'}</b></div>
+          <div>ผู้ช่วย: <b class="text-[#c4b5fd]">${curComp ? `${curComp.icon} ${curComp.name}` : 'ไม่ได้ใช้งาน'}</b></div>
+          <button id="btnToggleArmorVis" class="mt-1 px-2.5 py-1 rounded border text-xs font-bold cursor-pointer ${
+            p.showArmorVisual
+              ? 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-300'
+              : 'bg-white/10 hover:bg-white/20 text-white/80 border-white/20'
+          }">🛡️ แสดงเกราะบนตัวละคร: ${p.showArmorVisual ? 'เปิด ✓' : 'ปิด'}</button>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-[#fde047]">ชุดน้องมีนา (เปลี่ยนสีบนตัวละคร & รูปโปรไฟล์จริง!)</div>
+        <div class="grid sm:grid-cols-2 gap-1.5">${costumeCards}</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold text-[#fde047]">ผู้ช่วยบินตามหลัง (ยิงช่วย + ดูดของดรอป)</div>
+        <div class="space-y-1.5">${compCards}</div>
+      </div>
+    `);
+
+    const drawPreview = () => {
+      const cv = document.getElementById('stylePreviewCanvas');
+      if (state.mode !== 'modal' || !cv) { stylePreviewRafId = null; return; }
+      const sc = cv.getContext('2d');
+      sc.imageSmoothingEnabled = false;
+      const g = sc.createLinearGradient(0, 0, 0, cv.height);
+      g.addColorStop(0, '#2c1747');
+      g.addColorStop(0.75, '#5b2147');
+      g.addColorStop(1, '#3b1d2e');
+      sc.fillStyle = g;
+      sc.fillRect(0, 0, cv.width, cv.height);
+      sc.fillStyle = '#854d3d';
+      sc.fillRect(0, 48, cv.width, 6);
+      sc.fillStyle = '#522e2b';
+      sc.fillRect(0, 50, cv.width, 4);
+
+      const mx = 24;
+      const my = 16;
+      const costPal = getActiveCostumePalette();
+      drawMinaArmorBack(sc, p, mx, my, false);
+      drawPixelSprite(sc, MINA_SPRITES.idle0, mx, my, 2, false, null, costPal);
+      drawMinaArmorFront(sc, p, mx, my, false);
+      drawMinaHat(mx, my, false, sc);
+      if (p.companionId && COMPANIONS[p.companionId]) {
+        const bobY = Math.round(14 + Math.sin(state.time * 4) * 2);
+        drawCompanion(sc, 4, bobY, false);
+      }
+      stylePreviewRafId = requestAnimationFrame(drawPreview);
+    };
+    drawPreview();
+
+    const armorVisBtn = document.getElementById('btnToggleArmorVis');
+    if (armorVisBtn) {
+      armorVisBtn.addEventListener('click', () => {
+        p.showArmorVisual = !p.showArmorVisual;
+        audio.sfx('equip');
+        saveGame();
+        openStyleModal();
+      });
+    }
+    ui.modalBody.querySelectorAll('[data-costume]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cid = btn.getAttribute('data-costume');
+        if (!COSTUMES[cid] || !p.unlockedCostumes.includes(cid)) return;
+        p.costumeId = cid;
+        renderMinaHudPortrait();
+        audio.sfx('equip');
+        saveGame();
+        openStyleModal();
+      });
+    });
+    ui.modalBody.querySelectorAll('[data-comp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const cid = btn.getAttribute('data-comp');
+        if (cid === 'none') p.companionId = null;
+        else if (COMPANIONS[cid] && p.unlockedCompanions.includes(cid)) {
+          p.companionId = cid;
+          state.companion.x = p.x - 22;
+          state.companion.y = p.y - 6;
+          state.companion.fireTimer = 0.8;
+        }
+        audio.sfx('equip');
+        saveGame();
+        openStyleModal();
+      });
+    });
+  }
+
   function openBagModal() {
     const p = state.player;
     const matGrid = Object.values(MATERIALS).map(m => `
@@ -2892,7 +3406,10 @@
         <div>MP สูงสุด: <b class="text-[#38bdf8]">${getMaxMp()}</b></div>
       </div>
       <div class="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5 text-xs">
-        <div class="font-bold text-[#fde047]">อุปกรณ์สวมใส่ (แตะเพื่อสลับ)</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-[#fde047]">อุปกรณ์สวมใส่ (แตะเพื่อสลับ)</div>
+          <button id="btnOpenStyleFromBag" class="px-2.5 py-1 rounded bg-[#db2777] hover:bg-[#be185d] text-white text-xs font-bold border border-[#f9a8d4] cursor-pointer">👗 เปลี่ยนชุด & ผู้ช่วย</button>
+        </div>
         <div class="grid grid-cols-2 gap-1 text-[#e2e8f0]">
           <div>🗡️ อาวุธ: <b>${getWeapon().name}</b></div>
           <div>🛡️ เกราะ: <b>${getArmor() ? getArmor().name : 'ยังไม่มี'}</b></div>
@@ -2918,6 +3435,8 @@
       </div>
     `);
 
+    const styleBtn = document.getElementById('btnOpenStyleFromBag');
+    if (styleBtn) styleBtn.addEventListener('click', () => openStyleModal());
     ui.modalBody.querySelectorAll('[data-eq]').forEach(btn => {
       btn.addEventListener('click', () => {
         equipGear(btn.getAttribute('data-eq'));
@@ -2978,6 +3497,7 @@
           gainExp(q1.rewardExp);
           audio.sfx('chest');
           addPopup(state.player.x + 11, state.player.y - 16, `+${q1.rewardGold}G +${q1.rewardExp}EXP!`, '#fde047');
+          checkStyleAndCompanionUnlocks(false);
           updateHud();
         });
       } else if (!q1.completed) {
@@ -3052,6 +3572,7 @@
           gainExp(q2.rewardExp);
           audio.sfx('chest');
           addPopup(state.player.x + 11, state.player.y - 16, `+${q2.rewardGold}G +2 🐾!`, '#fde047');
+          checkStyleAndCompanionUnlocks(false);
           updateHud();
         });
       } else if (!q2.completed) {
@@ -3127,6 +3648,7 @@
   // 11. COMBAT, DROPS & PHYSICS UPDATE
   // =========================================================================
   function damageEnemy(enemy, rawDmg, knockDir, isCrit = false) {
+    markBestiarySeen(enemy.type);
     const dmg = Math.max(1, Math.round(rawDmg));
     enemy.hp -= dmg;
     enemy.hurtTimer = 0.16;
@@ -3157,10 +3679,14 @@
 
   function onEnemyDefeated(enemy) {
     const p = state.player;
+    markBestiarySeen(enemy.type);
+    state.bestiary[enemy.type].kills = (state.bestiary[enemy.type].kills || 0) + 1;
+    const comp = p.companionId ? COMPANIONS[p.companionId] : null;
+    const goldGain = Math.round(enemy.gold * (1 + (comp ? comp.goldBonus : 0)));
     spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, '#f472b6', enemy.isBoss ? 44 : 16, enemy.isBoss ? 160 : 100);
-    p.gold += enemy.gold;
+    p.gold += goldGain;
     p.mp = Math.min(p.maxMp, p.mp + 6);
-    addPopup(enemy.x + enemy.w / 2, enemy.y - 14, `+${enemy.gold}G +${enemy.exp}EXP`, '#fde047');
+    addPopup(enemy.x + enemy.w / 2, enemy.y - 14, `+${goldGain}G${comp && comp.goldBonus > 0 ? '★' : ''} +${enemy.exp}EXP`, '#fde047');
 
     // Spawn Physical Loot Drops!
     spawnMonsterDrops(enemy);
@@ -3386,18 +3912,58 @@
       }
     }
 
-    // Update Physical Monster Item Drops (Gravity + Magnet Pickup!)
+    // Update Active Companion (Follow & Auto-Attack!)
     const pcx = p.x + p.w / 2, pcy = p.y + p.h / 2;
+    const activeComp = p.companionId ? COMPANIONS[p.companionId] : null;
+    if (activeComp) {
+      const c = state.companion;
+      const tx = p.x + (p.facing > 0 ? -24 : p.w + 10);
+      const ty = p.y - 2 + Math.sin(state.time * 4.5) * 4;
+      c.x += (tx - c.x) * Math.min(1, dt * 6.5);
+      c.y += (ty - c.y) * Math.min(1, dt * 6.5);
+      c.facing = p.facing;
+      c.anim += dt * 6;
+      c.fireTimer -= dt;
+      if (c.fireTimer <= 0) {
+        let nearest = null;
+        let bestDist = 185;
+        for (const e of state.enemies) {
+          if (e.hp <= 0 || (e.isBoss && !e.active)) continue;
+          const ed = Math.hypot((e.x + e.w / 2) - c.x, (e.y + e.h / 2) - c.y);
+          if (ed < bestDist) { bestDist = ed; nearest = e; }
+        }
+        if (nearest) {
+          c.fireTimer = activeComp.fireInterval;
+          const nx = nearest.x + nearest.w / 2;
+          const ny = nearest.y + nearest.h / 2;
+          const ang = Math.atan2(ny - (c.y + 6), nx - (c.x + 8));
+          c.facing = nx >= c.x ? 1 : -1;
+          state.projectiles.push({
+            from: 'player', kind: activeComp.projKind,
+            x: c.x + 6, y: c.y + 4,
+            vx: Math.cos(ang) * 245, vy: Math.sin(ang) * 245,
+            w: 10, h: 10,
+            dmg: Math.max(5, Math.round(getAtk() * activeComp.dmgMult)),
+            pierce: 1, hitIds: new Set(), life: 1.0,
+          });
+          audio.tone(activeComp.id === 'kuroneko' ? 980 : 720, 0.06, 'triangle', 0.12, 1240);
+        }
+      }
+    }
+
+    // Update Physical Monster Item Drops (Gravity + Companion Magnet Pickup!)
+    const magnetRadius = activeComp ? activeComp.magnet : 46;
     for (let i = state.drops.length - 1; i >= 0; i--) {
       const d = state.drops[i];
       d.life -= dt;
       d.bob += dt * 5;
       if (d.life <= 0) { state.drops.splice(i, 1); continue; }
       const dist = Math.hypot(pcx - d.x, pcy - d.y);
-      if (dist < 46) {
-        // Gentle magnetic pull toward Mina
-        d.x += ((pcx - d.x) / Math.max(1, dist)) * 220 * dt;
-        d.y += ((pcy - d.y) / Math.max(1, dist)) * 220 * dt;
+      if (dist < magnetRadius) {
+        // Gentle magnetic pull toward Mina (boosted when companion is active!)
+        const pullSpeed = activeComp ? 275 : 220;
+        d.x += ((pcx - d.x) / Math.max(1, dist)) * pullSpeed * dt;
+        d.y += ((pcy - d.y) / Math.max(1, dist)) * pullSpeed * dt;
         if (dist < 16) {
           p.materials[d.matId] = (p.materials[d.matId] || 0) + 1;
           const m = MATERIALS[d.matId];
@@ -3431,6 +3997,7 @@
       const dx = pcx - (e.x + e.w / 2);
       const dy = pcy - (e.y + e.h / 2);
       const dist = Math.hypot(dx, dy);
+      if (dist < 240) markBestiarySeen(e.type);
 
       if (e.isBoss) {
         updateBossAI(e, dt, dx, dy, dist);
@@ -3705,6 +4272,7 @@
     for (const d of state.drops) drawDrop(d);
     for (const e of state.enemies) drawEnemy(e);
 
+    drawCompanion();
     drawPlayer();
 
     for (const pr of state.projectiles) drawProjectile(pr);
@@ -4026,35 +4594,142 @@
     }
   }
 
-  function drawMinaHat(x, y, flip) {
+  function drawMinaArmorBack(targetCtx, p, x, y, flip) {
+    if (!p.showArmorVisual) return;
+    const arm = getArmor();
+    if (!arm) return;
+    const dir = flip ? 1 : -1; // cape trails behind Mina
+    const sway = Math.round(Math.sin(state.time * 7 + p.x * 0.05) * 2);
+    const bx = Math.round(x + (flip ? 22 : 4));
+    const by = Math.round(y + 18);
+    if (arm.id === 'inkcloak') {
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(bx + (dir > 0 ? -1 : -8), by - 1, 10, 17);
+      targetCtx.fillStyle = '#312e81';
+      targetCtx.fillRect(bx + (dir > 0 ? 0 : -7), by, 8, 15);
+      targetCtx.fillStyle = '#6366f1';
+      targetCtx.fillRect(bx + (dir > 0 ? 3 + sway : -7 + sway), by + 6, 4, 9);
+    } else if (arm.id === 'shadowcoat') {
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(bx + (dir > 0 ? -1 : -10), by - 1, 12, 19);
+      targetCtx.fillStyle = '#3b0764';
+      targetCtx.fillRect(bx + (dir > 0 ? 0 : -9), by, 10, 17);
+      targetCtx.fillStyle = '#a855f7';
+      targetCtx.fillRect(bx + (dir > 0 ? 2 : -8), by + 2, 7, 11);
+      targetCtx.fillStyle = '#cbd5e1';
+      targetCtx.fillRect(bx + (dir > 0 ? 0 + Math.min(2, sway) : -9 + Math.max(-2, sway)), by + 15, 10, 2);
+    } else if (arm.id === 'chronoarmor') {
+      const pulse = 0.25 + Math.sin(state.time * 6) * 0.12;
+      targetCtx.fillStyle = `rgba(253, 224, 71, ${pulse})`;
+      targetCtx.beginPath();
+      targetCtx.arc(Math.round(x + 16), Math.round(y + 22), 20, 0, Math.PI * 2);
+      targetCtx.fill();
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(bx + (dir > 0 ? -1 : -11), by - 2, 13, 20);
+      targetCtx.fillStyle = '#be123c';
+      targetCtx.fillRect(bx + (dir > 0 ? 0 : -10), by - 1, 11, 18);
+      targetCtx.fillStyle = '#fde047';
+      targetCtx.fillRect(bx + (dir > 0 ? 2 : -9), by + 1, 8, 12);
+      targetCtx.fillStyle = '#fda4af';
+      targetCtx.fillRect(bx + (dir > 0 ? 1 + sway : -10 + sway), by + 15, 10, 2);
+    }
+  }
+
+  function drawMinaArmorFront(targetCtx, p, x, y, flip) {
+    if (!p.showArmorVisual) return;
+    const arm = getArmor();
+    if (!arm) return;
+    const sx = Math.round(x + 6);
+    const sy = Math.round(y + 16);
+    if (arm.id === 'inkcloak') {
+      // Purple scarf collar
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(sx, sy - 1, 18, 4);
+      targetCtx.fillStyle = '#818cf8';
+      targetCtx.fillRect(sx + 1, sy, 16, 2);
+    } else if (arm.id === 'shadowcoat') {
+      // Silver-violet shoulder pauldrons
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(sx - 1, sy, 6, 5);
+      targetCtx.fillRect(sx + 13, sy, 6, 5);
+      targetCtx.fillStyle = '#a855f7';
+      targetCtx.fillRect(sx, sy + 1, 4, 3);
+      targetCtx.fillRect(sx + 14, sy + 1, 4, 3);
+      targetCtx.fillStyle = '#cbd5e1';
+      targetCtx.fillRect(sx, sy + 1, 4, 1);
+      targetCtx.fillRect(sx + 14, sy + 1, 4, 1);
+    } else if (arm.id === 'chronoarmor') {
+      // Golden shoulder crests + orbiting pixel sparkles
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(sx - 1, sy - 1, 7, 6);
+      targetCtx.fillRect(sx + 12, sy - 1, 7, 6);
+      targetCtx.fillStyle = '#fde047';
+      targetCtx.fillRect(sx, sy, 5, 4);
+      targetCtx.fillRect(sx + 13, sy, 5, 4);
+      targetCtx.fillStyle = '#f43f5e';
+      targetCtx.fillRect(sx + 2, sy + 1, 2, 2);
+      targetCtx.fillRect(sx + 14, sy + 1, 2, 2);
+      const ang = state.time * 4;
+      const ox1 = Math.round(x + 16 + Math.cos(ang) * 16);
+      const oy1 = Math.round(y + 18 + Math.sin(ang) * 12);
+      const ox2 = Math.round(x + 16 + Math.cos(ang + Math.PI) * 16);
+      const oy2 = Math.round(y + 18 + Math.sin(ang + Math.PI) * 12);
+      targetCtx.fillStyle = '#fef08a';
+      targetCtx.fillRect(ox1, oy1, 2, 2);
+      targetCtx.fillStyle = '#fda4af';
+      targetCtx.fillRect(ox2, oy2, 2, 2);
+    }
+  }
+
+  function drawMinaHat(x, y, flip, targetCtx = ctx) {
     const hat = getHat();
     if (!hat) return;
     const hx = Math.round(x + (flip ? 7 : 6));
     const hy = Math.round(y - 5);
     if (hat.hatStyle === 'beret') {
-      ctx.fillStyle = '#181026'; ctx.fillRect(hx - 1, hy + 1, 20, 7);
-      ctx.fillStyle = '#e11d48'; ctx.fillRect(hx, hy + 2, 18, 5);
-      ctx.fillStyle = '#fda4af'; ctx.fillRect(hx + 7, hy, 4, 3);
+      targetCtx.fillStyle = '#181026'; targetCtx.fillRect(hx - 1, hy + 1, 20, 7);
+      targetCtx.fillStyle = '#e11d48'; targetCtx.fillRect(hx, hy + 2, 18, 5);
+      targetCtx.fillStyle = '#fda4af'; targetCtx.fillRect(hx + 7, hy, 4, 3);
     } else if (hat.hatStyle === 'catears') {
-      ctx.fillStyle = '#181026';
-      ctx.fillRect(hx + 1, hy - 1, 6, 7); ctx.fillRect(hx + 11, hy - 1, 6, 7);
-      ctx.fillStyle = '#a855f7';
-      ctx.fillRect(hx + 2, hy, 4, 5); ctx.fillRect(hx + 12, hy, 4, 5);
-      ctx.fillStyle = '#fda4af';
-      ctx.fillRect(hx + 3, hy + 2, 2, 2); ctx.fillRect(hx + 13, hy + 2, 2, 2);
+      targetCtx.fillStyle = '#181026';
+      targetCtx.fillRect(hx + 1, hy - 1, 6, 7); targetCtx.fillRect(hx + 11, hy - 1, 6, 7);
+      targetCtx.fillStyle = '#a855f7';
+      targetCtx.fillRect(hx + 2, hy, 4, 5); targetCtx.fillRect(hx + 12, hy, 4, 5);
+      targetCtx.fillStyle = '#fda4af';
+      targetCtx.fillRect(hx + 3, hy + 2, 2, 2); targetCtx.fillRect(hx + 13, hy + 2, 2, 2);
     } else if (hat.hatStyle === 'crown') {
-      ctx.fillStyle = '#181026'; ctx.fillRect(hx + 1, hy, 16, 7);
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(hx + 2, hy + 3, 14, 3);
-      ctx.fillRect(hx + 2, hy + 1, 3, 3);
-      ctx.fillRect(hx + 7, hy - 1, 4, 5);
-      ctx.fillRect(hx + 13, hy + 1, 3, 3);
-      ctx.fillStyle = '#f43f5e'; ctx.fillRect(hx + 8, hy + 3, 2, 2);
+      targetCtx.fillStyle = '#181026'; targetCtx.fillRect(hx + 1, hy, 16, 7);
+      targetCtx.fillStyle = '#fde047';
+      targetCtx.fillRect(hx + 2, hy + 3, 14, 3);
+      targetCtx.fillRect(hx + 2, hy + 1, 3, 3);
+      targetCtx.fillRect(hx + 7, hy - 1, 4, 5);
+      targetCtx.fillRect(hx + 13, hy + 1, 3, 3);
+      targetCtx.fillStyle = '#f43f5e'; targetCtx.fillRect(hx + 8, hy + 3, 2, 2);
+    }
+  }
+
+  function drawCompanion(targetCtx = ctx, customX = null, customY = null, customFlip = null) {
+    const cid = state.player.companionId;
+    if (!cid || !COMPANIONS[cid]) return;
+    const c = state.companion;
+    const cx = Math.round(customX !== null ? customX : c.x);
+    const cy = Math.round(customY !== null ? customY : c.y);
+    const flip = customFlip !== null ? customFlip : c.facing < 0;
+    if (cid === 'sakuraspirit') {
+      const f = Math.floor(state.time * 6) % 2;
+      targetCtx.fillStyle = 'rgba(253, 164, 175, 0.25)';
+      targetCtx.beginPath(); targetCtx.arc(cx + 10, cy + 8, 12, 0, Math.PI * 2); targetCtx.fill();
+      drawPixelSprite(targetCtx, COMPANION_SPRITES['sakuraspirit' + f], cx, cy, 2, flip);
+    } else if (cid === 'kuroneko') {
+      targetCtx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      targetCtx.beginPath(); targetCtx.arc(cx + 8, cy + 6, 11, 0, Math.PI * 2); targetCtx.fill();
+      drawPixelSprite(targetCtx, NPC_SPRITES.luckycat, cx, cy, 1, flip);
     }
   }
 
   function drawPlayer() {
     const p = state.player;
+    const costumePal = getActiveCostumePalette();
     for (const ai of p.afterimages) {
       ctx.globalAlpha = ai.alpha * 0.55;
       drawPixelSprite(ctx, MINA_SPRITES.run0, ai.x - 5, ai.y, 2, ai.facing < 0, '#fda4af');
@@ -4072,9 +4747,11 @@
     else sprite = Math.floor(p.animTime) % 2 === 0 ? MINA_SPRITES.idle0 : MINA_SPRITES.idle1;
 
     const flip = p.facing < 0;
-    drawPixelSprite(ctx, sprite, p.x - 5, p.y, 2, flip);
-    // Draw Crafted Hat on Mina's Head!
-    drawMinaHat(p.x - 5, p.y, flip);
+    // Draw Crafted Armor back cape -> Mina costume sprite -> Armor front -> Crafted Hat!
+    drawMinaArmorBack(ctx, p, p.x - 5, p.y, flip);
+    drawPixelSprite(ctx, sprite, p.x - 5, p.y, 2, flip, null, costumePal);
+    drawMinaArmorFront(ctx, p, p.x - 5, p.y, flip);
+    drawMinaHat(p.x - 5, p.y, flip, ctx);
 
     const w = getWeapon();
     const swordColor = w.color || '#d97706';
@@ -4102,6 +4779,13 @@
     if (pr.kind === 'sakura') {
       ctx.fillStyle = '#f472b6'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y + 2), pr.w, pr.h - 4);
       ctx.fillStyle = '#fff1f2'; ctx.fillRect(Math.round(pr.x + 4), Math.round(pr.y + 5), pr.w - 8, pr.h - 10);
+    } else if (pr.kind === 'comp_petal') {
+      ctx.fillStyle = '#fda4af'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y + 2), pr.w, pr.h - 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pr.x + 3), Math.round(pr.y + 3), 4, 4);
+    } else if (pr.kind === 'comp_coin') {
+      const wSpin = Math.max(4, Math.abs(Math.cos(state.time * 18)) * 9);
+      ctx.fillStyle = '#eab308'; ctx.fillRect(Math.round(pr.x + (10 - wSpin) / 2), Math.round(pr.y), Math.round(wSpin), 10);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(Math.round(pr.x + (10 - wSpin) / 2 + 1), Math.round(pr.y + 2), Math.max(2, Math.round(wSpin) - 2), 6);
     } else if (pr.kind === 'capsule') {
       ctx.fillStyle = '#ef4444'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y), 10, 5);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y + 5), 10, 5);
@@ -4240,6 +4924,9 @@
     if (e.code === 'KeyI' && state.mode === 'playing') { openBagModal(); return; }
     if (e.code === 'KeyQ' && state.mode === 'playing') { openQuestModal(); return; }
     if (e.code === 'KeyV' && state.mode === 'playing') { openCraftModal(); return; }
+    if (e.code === 'KeyM' && state.mode === 'playing') { openWorldMapModal(); return; }
+    if (e.code === 'KeyB' && state.mode === 'playing') { openBestiaryModal(); return; }
+    if (e.code === 'KeyT' && state.mode === 'playing') { openStyleModal(); return; }
     const mapped = KEY_MAP[e.code];
     if (mapped) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -4332,8 +5019,11 @@
     state.quests = makeInitialQuests();
     state.storyFlags = makeInitialStoryFlags();
     state.openedChests = {};
+    state.visitedZones = { schoolyard: true };
+    state.bestiary = {};
     state.bossDefeated = false;
     state.clockBossDefeated = false;
+    renderMinaHudPortrait();
     ui.titleOverlay.classList.add('hidden');
     state.mode = 'playing';
     enterZone('schoolyard', 82, true);
@@ -4354,6 +5044,9 @@
   ui.dlgSkipBtn.addEventListener('click', finishDialogue);
   ui.modalCloseBtn.addEventListener('click', closeModal);
   ui.btnCraft.addEventListener('click', () => { if (state.mode === 'playing') openCraftModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnMap.addEventListener('click', () => { if (state.mode === 'playing') openWorldMapModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnBestiary.addEventListener('click', () => { if (state.mode === 'playing') openBestiaryModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnStyle.addEventListener('click', () => { if (state.mode === 'playing') openStyleModal(); else if (state.mode === 'modal') closeModal(); });
   ui.btnStory.addEventListener('click', () => { if (state.mode === 'playing') openStoryModal(); else if (state.mode === 'modal') closeModal(); });
   ui.btnBag.addEventListener('click', () => { if (state.mode === 'playing') openBagModal(); else if (state.mode === 'modal') closeModal(); });
   ui.btnQuest.addEventListener('click', () => { if (state.mode === 'playing') openQuestModal(); else if (state.mode === 'modal') closeModal(); });
@@ -4375,6 +5068,7 @@
   window.addEventListener('themechange', () => render());
 
   enterZone('schoolyard', 82, true);
+  renderMinaHudPortrait();
   updateHud();
   requestAnimationFrame(tick);
 })();
