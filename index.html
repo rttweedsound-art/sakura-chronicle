@@ -1880,6 +1880,26 @@
     jump: false, attack: false, skill: false, tempest: false, dash: false, interact: false, heal: false,
   };
   const prevKeys = { ...keys };
+  let lastHorizDir = 0; // -1 for left, 1 for right (most recent horizontal press wins)
+  const btnByKey = {};
+  document.querySelectorAll('[data-key]').forEach(btn => { btnByKey[btn.getAttribute('data-key')] = btn; });
+  const activeTouchPointers = new Map();
+  function syncTouchVisuals() {
+    const heldKeys = new Set(activeTouchPointers.values());
+    for (const k in btnByKey) btnByKey[k].classList.toggle('pressed', heldKeys.has(k));
+  }
+  function clearAllInputs(stopVelocity = true) {
+    activeTouchPointers.clear();
+    for (const k in keys) {
+      keys[k] = false;
+      prevKeys[k] = false;
+    }
+    lastHorizDir = 0;
+    syncTouchVisuals();
+    if (stopVelocity && typeof state !== 'undefined' && state.player) {
+      state.player.vx = 0;
+    }
+  }
 
   function makeInitialPlayer() {
     return {
@@ -2206,6 +2226,7 @@
     state.player.y = GROUND_Y - state.player.h;
     state.player.vx = 0;
     state.player.vy = 0;
+    clearAllInputs(true);
     state.projectiles = [];
     state.particles = [];
     state.drops = [];
@@ -2479,6 +2500,7 @@
   // 10. DIALOGUE & MODALS (CRAFTING WORKSHOP, BAG, SHOP, STORY, QUESTS)
   // =========================================================================
   function startDialogue(lines, onComplete = null) {
+    clearAllInputs(true);
     state.mode = 'dialogue';
     state.dialogueQueue = lines;
     state.dialogueIndex = 0;
@@ -2500,6 +2522,7 @@
 
   function finishDialogue() {
     ui.dialogueOverlay.classList.add('hidden');
+    clearAllInputs(false);
     state.mode = 'playing';
     const cb = state.dialogueOnComplete;
     state.dialogueOnComplete = null;
@@ -2528,6 +2551,7 @@
   let jukeboxVizId = null;
 
   function openModal(title, html, dismissible = true) {
+    clearAllInputs(true);
     if (state.mode !== 'modal') modalPrevMode = state.mode;
     state.mode = dismissible ? 'modal' : 'gameover';
     ui.modalTitle.textContent = title;
@@ -2542,6 +2566,7 @@
       if (jukeboxVizId) { cancelAnimationFrame(jukeboxVizId); jukeboxVizId = null; }
       const activeBoss = state.enemies.find(e => e.isBoss && e.active);
       audio.setOverrideTrack(activeBoss ? 'boss' : null, activeBoss ? activeBoss.enraged : false);
+      clearAllInputs(false);
       state.mode = modalPrevMode === 'title' ? 'title' : 'playing';
       if (state.mode === 'title') audio.startBgm();
     }
@@ -3089,7 +3114,7 @@
     }
     for (const pt of z.portals) {
       if (pt.requiresBoss1 && !state.bossDefeated) continue;
-      if (Math.abs(px - pt.x) < 34 && Math.abs(pyBottom - pt.y) < 36) {
+      if (Math.abs(px - pt.x) < 46 && Math.abs(pyBottom - pt.y) < 60) {
         audio.sfx('dash');
         enterZone(pt.to, pt.spawnX);
         return true;
@@ -3243,8 +3268,9 @@
       p.afterimages.push({ x: p.x, y: p.y, facing: p.facing, alpha: 0.6 });
     } else {
       let dir = 0;
-      if (keys.left) dir -= 1;
-      if (keys.right) dir += 1;
+      if (keys.left && keys.right) dir = lastHorizDir || -1;
+      else if (keys.left) dir = -1;
+      else if (keys.right) dir = 1;
       if (dir !== 0) {
         p.facing = dir;
         p.vx += (dir * moveSpeed - p.vx) * Math.min(1, dt * 18);
@@ -3524,6 +3550,17 @@
         else if (!isClock && !state.storyFlags.bossIntroDone) triggerBossIntroCutscene(boss);
         else boss.active = true;
       }
+      return;
+    }
+
+    if (isClock && boss.active && p.x < 430) {
+      boss.active = false;
+      boss.bossPhase = 'idle';
+      boss.vx = 0;
+      boss.vy = 0;
+      boss.x = 960;
+      boss.y = 82;
+      audio.setOverrideTrack(null, false);
       return;
     }
 
@@ -3927,6 +3964,16 @@
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.ellipse(pt.x, pt.y - 26, 11, 20, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.lineWidth = 1;
+    const tag = pt.label.startsWith('⬅') ? '⬅ กลับ' : '➔ ไปต่อ';
+    const ty = Math.round(pt.y - 58 + Math.sin(state.time * 4) * 1.5);
+    ctx.font = 'bold 7px monospace';
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(tag).width + 6;
+    const tx = Math.max(4, Math.min(ZONES[state.zoneId].width - tw - 4, pt.x - tw / 2));
+    ctx.fillStyle = 'rgba(15, 10, 30, 0.72)';
+    ctx.fillRect(Math.round(tx), ty - 7, Math.round(tw), 10);
+    ctx.fillStyle = isGold ? '#fde047' : '#fbcfe8';
+    ctx.fillText(tag, Math.round(tx + tw / 2), ty);
   }
 
   function drawChest(ch) {
@@ -4104,7 +4151,7 @@
     }
     for (const pt of z.portals) {
       if (pt.requiresBoss1 && !state.bossDefeated) continue;
-      if (Math.abs(px - pt.x) < 34) {
+      if (Math.abs(px - pt.x) < 46 && Math.abs(pyBottom - pt.y) < 60) {
         label = `[E] ${pt.label}`; cue = `🚪 ${pt.label}`; lx = pt.x; ly = pt.y - 56;
       }
     }
@@ -4196,6 +4243,8 @@
     const mapped = KEY_MAP[e.code];
     if (mapped) {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (mapped === 'left') lastHorizDir = -1;
+      else if (mapped === 'right') lastHorizDir = 1;
       keys[mapped] = true;
     }
   });
@@ -4205,14 +4254,6 @@
     if (mapped) keys[mapped] = false;
   });
 
-  const btnByKey = {};
-  document.querySelectorAll('[data-key]').forEach(btn => { btnByKey[btn.getAttribute('data-key')] = btn; });
-
-  const activeTouchPointers = new Map();
-  function syncTouchVisuals() {
-    const heldKeys = new Set(activeTouchPointers.values());
-    for (const k in btnByKey) btnByKey[k].classList.toggle('pressed', heldKeys.has(k));
-  }
   function setPointerKey(pointerId, newKey) {
     const prevKey = activeTouchPointers.get(pointerId);
     if (prevKey === newKey) return;
@@ -4231,12 +4272,20 @@
     };
     ui.dpadLR.addEventListener('pointerdown', (ev) => {
       ev.preventDefault(); audio.init();
+      for (const [pid, k] of [...activeTouchPointers]) {
+        if (k === 'left' || k === 'right') setPointerKey(pid, null);
+      }
       try { ui.dpadLR.setPointerCapture(ev.pointerId); } catch (_) {}
-      setPointerKey(ev.pointerId, pickLR(ev.clientX));
+      const dirKey = pickLR(ev.clientX);
+      lastHorizDir = dirKey === 'left' ? -1 : 1;
+      setPointerKey(ev.pointerId, dirKey);
     });
     ui.dpadLR.addEventListener('pointermove', (ev) => {
       if (!activeTouchPointers.has(ev.pointerId)) return;
-      ev.preventDefault(); setPointerKey(ev.pointerId, pickLR(ev.clientX));
+      ev.preventDefault();
+      const dirKey = pickLR(ev.clientX);
+      lastHorizDir = dirKey === 'left' ? -1 : 1;
+      setPointerKey(ev.pointerId, dirKey);
     });
     const endLR = (ev) => {
       if (!activeTouchPointers.has(ev.pointerId)) return;
@@ -4244,6 +4293,7 @@
     };
     ui.dpadLR.addEventListener('pointerup', endLR);
     ui.dpadLR.addEventListener('pointercancel', endLR);
+    ui.dpadLR.addEventListener('lostpointercapture', endLR);
   }
 
   document.querySelectorAll('[data-key]').forEach(btn => {
@@ -4260,13 +4310,19 @@
     };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
+    btn.addEventListener('lostpointercapture', release);
   });
 
-  window.addEventListener('blur', () => {
-    activeTouchPointers.clear();
-    for (const k in keys) keys[k] = false;
-    syncTouchVisuals();
+  const releaseOrphanPointer = (ev) => {
+    if (activeTouchPointers.has(ev.pointerId)) setPointerKey(ev.pointerId, null);
+  };
+  window.addEventListener('pointerup', releaseOrphanPointer);
+  window.addEventListener('pointercancel', releaseOrphanPointer);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearAllInputs(true);
   });
+
+  window.addEventListener('blur', () => clearAllInputs(true));
 
   if (hasSave()) ui.btnContinue.classList.remove('hidden');
 
