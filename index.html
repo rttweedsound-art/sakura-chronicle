@@ -1,0 +1,4327 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sakura Chronicle — 2D Retro Side-Scrolling RPG</title>
+  <meta name="description" content="Sakura Chronicle — เกมเรโทร 16-bit แนว 2D Side-Scrolling Action-RPG ผจญภัย 5 ด่าน ระบบดรอปของ คราฟอุปกรณ์ และดนตรี Chiptune 5 แชนเนล" />
+  <meta name="theme-color" content="#0d091a" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317112b'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%F0%9F%8C%B8%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0d091a;
+      --foreground: #f8fafc;
+      --card: #17112b;
+      --border: #3b2d63;
+      --secondary: #261c45;
+      --secondary-foreground: #f1f5f9;
+      --muted-foreground: #cbd5e1;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Sarabun", "Tahoma", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    canvas.pixel {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .crt-overlay {
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.2) 50%),
+        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+      background-size: 100% 3px, 6px 100%;
+      pointer-events: none;
+    }
+    .pixel-border {
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.12),
+        0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+    #touchControls, .touch-btn {
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+    .touch-btn {
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+      transition: transform 0.06s ease, filter 0.06s ease, box-shadow 0.06s ease;
+    }
+    .touch-btn:active, .touch-btn.pressed {
+      transform: translateY(2px) scale(0.96);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+      filter: brightness(1.18);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.88; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .animate-pulse-soft { animation: pulseGlow 1.8s ease-in-out infinite; }
+    @keyframes chapterFade {
+      0% { opacity: 0; transform: translateY(-8px); }
+      15% { opacity: 1; transform: translateY(0); }
+      82% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-6px); }
+    }
+    .chapter-anim { animation: chapterFade 3.4s ease forwards; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-2 sm:p-4 min-h-screen">
+  <div class="max-w-5xl mx-auto space-y-3">
+
+    <!-- Top Retro RPG Status Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="relative w-12 h-12 rounded-lg border-2 border-[var(--border)] bg-[#1f1633] flex items-center justify-center shrink-0 overflow-hidden">
+          <canvas id="portraitCanvas" width="16" height="16" class="pixel w-11 h-11"></canvas>
+          <span id="hudLevelBadge" class="absolute -bottom-0.5 -right-0.5 px-1 text-xs font-bold bg-[#f43f5e] text-white rounded-tl">Lv1</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">มีนา · Sakura Chronicle</h1>
+            <span id="hudZone" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">ลานโรงเรียนยามเย็น</span>
+            <span id="hudChapter" class="text-xs px-2 py-0.5 rounded-full bg-[#e11d48]/15 text-[#fb7185] border border-[#fb7185]/30 font-semibold">บทที่ 1</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-[#f43f5e]">HP</span>
+              <div class="w-24 sm:w-28 h-2.5 rounded-sm bg-black/40 border border-[var(--border)] overflow-hidden">
+                <div id="hudHpBar" class="h-full bg-gradient-to-r from-[#e11d48] to-[#fb7185] transition-all duration-150" style="width:100%"></div>
+              </div>
+              <span id="hudHpText" class="tabular-nums text-[var(--muted-foreground)]">100/100</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-[#38bdf8]">MP</span>
+              <div class="w-20 sm:w-24 h-2.5 rounded-sm bg-black/40 border border-[var(--border)] overflow-hidden">
+                <div id="hudMpBar" class="h-full bg-gradient-to-r from-[#0284c7] to-[#38bdf8] transition-all duration-150" style="width:100%"></div>
+              </div>
+              <span id="hudMpText" class="tabular-nums text-[var(--muted-foreground)]">50/50</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-[#facc15]">EXP</span>
+              <div class="w-16 sm:w-20 h-2 rounded-sm bg-black/40 border border-[var(--border)] overflow-hidden">
+                <div id="hudExpBar" class="h-full bg-gradient-to-r from-[#ca8a04] to-[#fde047] transition-all duration-150" style="width:0%"></div>
+              </div>
+            </div>
+            <span id="hudGold" class="font-bold text-[#f59e0b] tabular-nums">💰 20G</span>
+            <span id="hudPotions" class="text-[var(--muted-foreground)] tabular-nums">🍓 x2</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar Buttons -->
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btnCraft" class="relative px-2.5 py-1.5 rounded-lg bg-[#d97706] hover:opacity-90 text-white border border-[#fcd34d] font-bold cursor-pointer">
+          ⚒️ คราฟของ
+          <span id="craftBadge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#e11d48] text-white text-xs leading-4 text-center font-bold">!</span>
+        </button>
+        <button id="btnBag" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎒 กระเป๋า</button>
+        <button id="btnStory" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📖 เนื้อเรื่อง</button>
+        <button id="btnQuest" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📜 เควสต์</button>
+        <button id="btnAudio" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🔊 เสียง</button>
+        <button id="btnJukebox" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎵 เพลง</button>
+        <button id="btnCrt" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📺 CRT</button>
+        <button id="btnPad" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎮 จอย</button>
+      </div>
+    </header>
+
+    <!-- Main Game Viewport -->
+    <section class="relative w-full rounded-xl overflow-hidden border-2 border-[var(--border)] bg-[#0f0b1e] pixel-border">
+      <div class="relative w-full" style="aspect-ratio: 16 / 9;">
+        <canvas id="gameCanvas" width="400" height="225" class="pixel block w-full h-full"></canvas>
+        <div id="crtLayer" class="crt-overlay absolute inset-0"></div>
+
+        <!-- Chapter Title Banner -->
+        <div id="chapterBanner" class="hidden pointer-events-none absolute inset-x-0 top-5 flex justify-center px-4">
+          <div class="bg-[#120a24]/90 border-y-2 border-[#fda4af] px-6 py-2 text-center shadow-2xl">
+            <div id="chapterBannerSub" class="text-xs tracking-widest text-[#fda4af] font-bold">CHAPTER 1</div>
+            <div id="chapterBannerTitle" class="text-sm sm:text-lg font-extrabold text-[#fef08a]">เสียงระฆังหลังเลิกเรียน</div>
+          </div>
+        </div>
+
+        <!-- Title Screen Overlay -->
+        <div id="titleOverlay" class="absolute inset-0 bg-[#120b24]/80 backdrop-blur-[1px] flex flex-col items-center justify-center p-4 text-center text-white">
+          <div class="text-xs tracking-widest uppercase text-[#fda4af] mb-1">16-BIT RETRO ACTION-RPG · 5 ZONES · CRAFTING</div>
+          <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#fff1f2] drop-shadow-[0_3px_0_#9f1239]">
+            SAKURA CHRONICLE
+          </h2>
+          <p class="text-sm sm:text-base text-[#fde68a] font-bold mt-1">คำสาประฆังเย็นและตำนาน 5 ด่านหลังเลิกเรียน</p>
+          <p class="text-xs text-[#e2e8f0] max-w-md mt-2 leading-relaxed">
+            ออกเดินทางกับ <b>น้องมีนา</b> ผ่าน 5 โซนสุดลึกลับ เก็บไอเทมดรอปจากมอนสเตอร์เพื่อ <b>คราฟอาวุธ เกราะ และหมวก</b> และปราบ 2 บอสใหญ่เพื่อคลายคำสาประฆัง 17:00 น.!
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+            <button id="btnStartNew" class="animate-pulse-soft px-5 py-2.5 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white font-bold text-sm border-2 border-[#fda4af] shadow-lg cursor-pointer">
+              ▶ เริ่มเรื่องราวใหม่
+            </button>
+            <button id="btnContinue" class="hidden px-4 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-sm border-2 border-[#93c5fd] shadow-lg cursor-pointer">
+              💾 เล่นต่อจากเซฟ
+            </button>
+          </div>
+          <div class="mt-4 text-xs text-[#cbd5e1] flex flex-wrap justify-center gap-x-3 gap-y-1">
+            <span>เดิน: <kbd class="px-1.5 py-0.5 rounded bg-white/15">A/D</kbd></span>
+            <span>กระโดด: <kbd class="px-1.5 py-0.5 rounded bg-white/15">Space</kbd></span>
+            <span>ฟัน: <kbd class="px-1.5 py-0.5 rounded bg-white/15">J</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-white/15">Z</kbd></span>
+            <span>เวท: <kbd class="px-1.5 py-0.5 rounded bg-white/15">K</kbd>/<kbd class="px-1.5 py-0.5 rounded bg-white/15">X</kbd></span>
+            <span>แดช: <kbd class="px-1.5 py-0.5 rounded bg-white/15">L</kbd></span>
+            <span>คุย/เปิด: <kbd class="px-1.5 py-0.5 rounded bg-white/15">E</kbd></span>
+            <span>คราฟ: <kbd class="px-1.5 py-0.5 rounded bg-white/15">V</kbd></span>
+          </div>
+        </div>
+
+        <!-- Dialogue Overlay with Pixel Portrait -->
+        <div id="dialogueOverlay" class="hidden absolute inset-x-3 bottom-3 sm:inset-x-5 sm:bottom-4 bg-[#140e29]/95 border-2 border-[#fda4af] rounded-xl p-3 sm:p-3.5 text-white shadow-2xl">
+          <div class="flex items-start gap-3">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-lg border-2 border-[#fda4af]/70 bg-[#231842] shrink-0 flex items-center justify-center overflow-hidden">
+              <canvas id="dlgPortrait" width="16" height="16" class="pixel w-12 h-12 sm:w-14 sm:h-14"></canvas>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div id="dlgSpeaker" class="text-xs sm:text-sm font-bold text-[#fde047]">น้องมีนา</div>
+                <span id="dlgCounter" class="text-xs text-white/50 tabular-nums">1/4</span>
+              </div>
+              <div id="dlgText" class="text-xs sm:text-sm leading-relaxed text-[#f8fafc] min-h-[2.6rem]"></div>
+              <div class="flex items-center justify-end gap-2 mt-2">
+                <button id="dlgSkipBtn" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs text-white/80 cursor-pointer">
+                  ข้าม ⏭
+                </button>
+                <button id="dlgNextBtn" class="px-3.5 py-1 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white text-xs font-bold border border-[#fda4af] cursor-pointer">
+                  ต่อไป [E] ▸
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Overlay (Craft / Shop / Bag / Quest / Story / Game Over / Victory) -->
+        <div id="modalOverlay" class="hidden absolute inset-0 bg-[#0d081c]/90 backdrop-blur-[2px] flex items-center justify-center p-2.5 sm:p-4">
+          <div class="w-full max-w-xl max-h-full overflow-y-auto bg-[#1a1333] border-2 border-[#fda4af] rounded-xl p-3.5 sm:p-4 text-white shadow-2xl">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/15">
+              <h3 id="modalTitle" class="text-sm sm:text-base font-bold text-[#fde047]">ร้านค้าสหกรณ์</h3>
+              <button id="modalCloseBtn" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">✕ ปิด [Esc]</button>
+            </div>
+            <div id="modalBody" class="mt-3 text-xs sm:text-sm space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- On-Screen Touch / Retro Gamepad (Two-Thumb Ergonomic Layout) -->
+    <section id="touchControls" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-3">
+      <!-- Top Quick Action Bar -->
+      <div class="flex items-center justify-center flex-wrap gap-2 pb-2 border-b border-[var(--border)]">
+        <button id="touchInteractBtn" data-key="interact" class="touch-btn px-3.5 h-9 rounded-full bg-[#d97706] text-white border-2 border-[#fcd34d] font-bold text-xs flex items-center gap-1 cursor-pointer">
+          💬 คุย / เปิด
+        </button>
+        <button data-key="heal" class="touch-btn px-3.5 h-9 rounded-full bg-[#059669] text-white border-2 border-[#6ee7b7] font-bold text-xs flex items-center gap-1 cursor-pointer">
+          🍓 ฮีลเลือด
+        </button>
+        <button id="touchTempestBtn" data-key="tempest" class="hidden touch-btn px-3.5 h-9 rounded-full bg-[#db2777] text-white border-2 border-[#f9a8d4] font-bold text-xs flex items-center gap-1 cursor-pointer">
+          🌪️ พายุซากุระ
+        </button>
+      </div>
+
+      <!-- Main Two-Thumb Deck: Left = Move | Right = Jump & Combat -->
+      <div class="flex items-end justify-between gap-3">
+        <!-- Left Hand: Slide-Friendly Movement D-Pad -->
+        <div class="flex flex-col items-center gap-2 shrink-0">
+          <div id="dpadLR" class="flex items-center gap-2 p-1 rounded-2xl bg-black/15 border border-[var(--border)]">
+            <button data-key="left" class="touch-btn w-14 h-14 sm:w-16 sm:h-14 rounded-xl bg-[var(--secondary)] border-2 border-[var(--border)] font-extrabold text-xl flex flex-col items-center justify-center leading-none cursor-pointer">
+              <span>◀</span>
+              <span class="text-xs font-medium text-[var(--muted-foreground)] mt-0.5">ซ้าย</span>
+            </button>
+            <button data-key="right" class="touch-btn w-14 h-14 sm:w-16 sm:h-14 rounded-xl bg-[var(--secondary)] border-2 border-[var(--border)] font-extrabold text-xl flex flex-col items-center justify-center leading-none cursor-pointer">
+              <span>▶</span>
+              <span class="text-xs font-medium text-[var(--muted-foreground)] mt-0.5">ขวา</span>
+            </button>
+          </div>
+          <button data-key="down" class="touch-btn w-full h-9 rounded-xl bg-[var(--secondary)] border border-[var(--border)] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer">
+            ▼ ลงจากชั้น
+          </button>
+        </div>
+
+        <!-- Right Hand: Console Action Cluster -->
+        <div class="flex flex-col items-end gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <button data-key="dash" class="touch-btn w-16 h-11 sm:w-[72px] rounded-xl bg-[#7c3aed] text-white border-2 border-[#c4b5fd] font-bold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer">
+              <span>💨 แดช</span>
+            </button>
+            <button data-key="skill" class="touch-btn w-16 h-11 sm:w-[72px] rounded-xl bg-[#0284c7] text-white border-2 border-[#7dd3fc] font-bold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer">
+              <span>🌸 เวท</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button data-key="jump" class="touch-btn w-16 h-14 sm:w-[72px] rounded-2xl bg-[#2563eb] text-white border-2 border-[#93c5fd] font-extrabold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer">
+              <span class="text-base leading-none">⬆</span>
+              <span>กระโดด</span>
+            </button>
+            <button data-key="attack" class="touch-btn w-20 h-14 sm:w-24 rounded-2xl bg-[#e11d48] text-white border-2 border-[#fda4af] font-extrabold text-sm flex flex-col items-center justify-center leading-tight cursor-pointer">
+              <span class="text-base leading-none">⚔️</span>
+              <span>ฟัน</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compact Key Guide & Active Quest Strip -->
+    <footer class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+      <div id="activeQuestBanner" class="font-medium text-[var(--foreground)]">
+        ⭐ เป้าหมาย: เดินไปคุยกับรุ่นพี่เร็นหน้าโรงเรียน (กด E)
+      </div>
+      <div class="flex flex-wrap gap-x-3 gap-y-1">
+        <span><b>A/D</b> เดิน</span>
+        <span><b>Space</b> กระโดด 2 ชั้น</span>
+        <span><b>J/Z</b> ฟันคอมโบ</span>
+        <span><b>K/X</b> เวท</span>
+        <span><b>U/C</b> พายุ (Lv.3)</span>
+        <span><b>L</b> แดช</span>
+        <span><b>E</b> คุย/เปิด</span>
+        <span><b>V</b> คราฟของ</span>
+        <span><b>I</b> กระเป๋า</span>
+      </div>
+    </footer>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS & CANVAS SETUP
+  // =========================================================================
+  const W = 400;
+  const H = 225;
+  const GROUND_Y = 194;
+  const GRAVITY = 780;
+  const SAVE_KEY = 'sakura_chronicle_rpg_save_v3';
+
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const portraitCanvas = document.getElementById('portraitCanvas');
+  const pCtx = portraitCanvas.getContext('2d');
+  pCtx.imageSmoothingEnabled = false;
+
+  const dlgPortraitCanvas = document.getElementById('dlgPortrait');
+  const dlgPCtx = dlgPortraitCanvas.getContext('2d');
+  dlgPCtx.imageSmoothingEnabled = false;
+
+  const ui = {
+    levelBadge: document.getElementById('hudLevelBadge'),
+    zone: document.getElementById('hudZone'),
+    chapter: document.getElementById('hudChapter'),
+    hpBar: document.getElementById('hudHpBar'),
+    hpText: document.getElementById('hudHpText'),
+    mpBar: document.getElementById('hudMpBar'),
+    mpText: document.getElementById('hudMpText'),
+    expBar: document.getElementById('hudExpBar'),
+    gold: document.getElementById('hudGold'),
+    potions: document.getElementById('hudPotions'),
+    titleOverlay: document.getElementById('titleOverlay'),
+    btnStartNew: document.getElementById('btnStartNew'),
+    btnContinue: document.getElementById('btnContinue'),
+    chapterBanner: document.getElementById('chapterBanner'),
+    chapterBannerSub: document.getElementById('chapterBannerSub'),
+    chapterBannerTitle: document.getElementById('chapterBannerTitle'),
+    dialogueOverlay: document.getElementById('dialogueOverlay'),
+    dlgSpeaker: document.getElementById('dlgSpeaker'),
+    dlgCounter: document.getElementById('dlgCounter'),
+    dlgText: document.getElementById('dlgText'),
+    dlgNextBtn: document.getElementById('dlgNextBtn'),
+    dlgSkipBtn: document.getElementById('dlgSkipBtn'),
+    modalOverlay: document.getElementById('modalOverlay'),
+    modalTitle: document.getElementById('modalTitle'),
+    modalBody: document.getElementById('modalBody'),
+    modalCloseBtn: document.getElementById('modalCloseBtn'),
+    activeQuestBanner: document.getElementById('activeQuestBanner'),
+    crtLayer: document.getElementById('crtLayer'),
+    touchControls: document.getElementById('touchControls'),
+    touchInteractBtn: document.getElementById('touchInteractBtn'),
+    touchTempestBtn: document.getElementById('touchTempestBtn'),
+    dpadLR: document.getElementById('dpadLR'),
+    btnCraft: document.getElementById('btnCraft'),
+    craftBadge: document.getElementById('craftBadge'),
+    btnStory: document.getElementById('btnStory'),
+    btnQuest: document.getElementById('btnQuest'),
+    btnBag: document.getElementById('btnBag'),
+    btnAudio: document.getElementById('btnAudio'),
+    btnJukebox: document.getElementById('btnJukebox'),
+    btnCrt: document.getElementById('btnCrt'),
+    btnPad: document.getElementById('btnPad'),
+  };
+
+  // =========================================================================
+  // 2. 16-BIT MULTI-CHANNEL SOUND DESIGN ENGINE & ORIGINAL SOUNDTRACK
+  // =========================================================================
+  function makeBeepWavUri(freq = 660, dur = 0.09, vol = 0.35) {
+    const sr = 11025;
+    const samples = Math.max(1, Math.floor(sr * dur));
+    const buf = new ArrayBuffer(44 + samples);
+    const v = new DataView(buf);
+    const str = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + samples, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, samples, true);
+    for (let i = 0; i < samples; i++) {
+      const t = i / sr;
+      const env = Math.max(0, 1 - i / samples);
+      const wave = Math.sin(2 * Math.PI * freq * t) >= 0 ? 1 : -1;
+      v.setUint8(44 + i, Math.max(0, Math.min(255, Math.round(128 + wave * 110 * vol * env))));
+    }
+    let bin = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
+
+  // Note name -> Hz converter (e.g. 'C5', 'Eb4', 'F#5')
+  const NOTE_INDEX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const FREQ_CACHE = {};
+  function n2f(note) {
+    if (!note || note === '-' || note === '.') return 0;
+    if (FREQ_CACHE[note]) return FREQ_CACHE[note];
+    const m = /^([A-G])([#b]?)(\d)$/.exec(note);
+    if (!m) return 0;
+    let semi = NOTE_INDEX[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+    const midi = (parseInt(m[3], 10) + 1) * 12 + semi;
+    const hz = 440 * Math.pow(2, (midi - 69) / 12);
+    FREQ_CACHE[note] = hz;
+    return hz;
+  }
+
+  // 7 Original 32-Step 16-Bit Chiptune Themes
+  // Drum codes: K=kick, S=snare, H=hihat, T=taiko, C=clock tick, X=kick+hat, Y=snare+hat
+  const BGM_TRACKS = {
+    title: {
+      id: 'title', title: 'After-School Sunset', jp: 'หน้าไตเติล · แสงเย็นหลังเลิกเรียน',
+      stepMs: 215, leadWave: 'triangle', harmWave: 'sine',
+      lead: ['E5','-','G5','C6','B5','-','G5','E5','A5','-','G5','E5','D5','-','E5','-',
+             'E5','-','G5','C6','D6','-','B5','G5','A5','B5','C6','-','G5','-','-','-'],
+      arp:  ['C5','E5','G5','E5','G4','B4','D5','B4','A4','C5','E5','C5','G4','B4','D5','G4',
+             'F4','A4','C5','A4','G4','B4','D5','B4','C5','E5','G5','E5','C5','E5','G5','-'],
+      bass: ['C3','-','-','-','G2','-','-','-','A2','-','-','-','G2','-','-','-',
+             'F2','-','-','-','G2','-','-','-','C3','-','G2','-','C3','-','-','-'],
+      drum: ['.','.','.','.','.','.','.','.','.','.','.','.','.','.','.','.',
+             '.','.','.','.','.','.','.','.','.','.','.','.','.','.','.','.'],
+    },
+    schoolyard: {
+      id: 'schoolyard', title: 'Sakura Breeze', jp: 'ด่าน 1 · ลานโรงเรียนยามเย็น',
+      stepMs: 158, leadWave: 'square', harmWave: 'triangle',
+      lead: ['G5','-','E5','C5','D5','E5','G5','-','A5','-','G5','E5','D5','-','-','-',
+             'E5','-','G5','A5','C6','-','B5','A5','G5','E5','D5','E5','C5','-','-','-'],
+      arp:  ['C5','E5','G5','E5','C5','E5','G5','E5','F4','A4','C5','A4','G4','B4','D5','B4',
+             'A4','C5','E5','C5','F4','A4','C5','A4','G4','B4','D5','B4','C5','E5','G5','-'],
+      bass: ['C3','-','G2','-','C3','-','G2','-','F2','-','C3','-','G2','-','D3','-',
+             'A2','-','E2','-','F2','-','C3','-','G2','-','D3','-','C3','G2','C3','-'],
+      drum: ['X','H','S','H','X','H','Y','H','X','H','S','H','X','K','Y','H',
+             'X','H','S','H','X','H','Y','H','X','K','S','H','X','H','Y','S'],
+    },
+    library: {
+      id: 'library', title: 'Whispers of the Library', jp: 'ด่าน 2 · ห้องสมุดต้องห้าม',
+      stepMs: 175, leadWave: 'sawtooth', harmWave: 'triangle',
+      lead: ['D5','-','F5','A5','Bb5','-','A5','G5','F5','-','E5','D5','E5','-','A4','-',
+             'D5','E5','F5','G5','A5','-','C6','Bb5','A5','G5','F5','E5','D5','-','-','-'],
+      arp:  ['D4','F4','A4','D5','G4','Bb4','D5','Bb4','A4','C#5','E5','C#5','A4','C#5','E5','A4',
+             'D4','F4','A4','D5','Bb4','D5','F5','D5','A4','C#5','E5','A4','D4','F4','A4','-'],
+      bass: ['D3','-','A2','-','G2','-','D3','-','A2','-','E2','-','A2','-','E2','-',
+             'D3','-','A2','-','Bb2','-','F2','-','A2','-','E2','-','D3','-','A2','-'],
+      drum: ['K','.','H','.','C','.','H','.','K','.','H','.','S','.','H','.',
+             'K','.','H','.','C','.','H','.','K','H','S','.','K','.','C','.'],
+    },
+    street: {
+      id: 'street', title: 'Twilight Shopping Street', jp: 'ด่าน 3 · ถนนการค้าพลบค่ำ',
+      stepMs: 148, leadWave: 'square', harmWave: 'triangle',
+      lead: ['A5','-','G5','E5','G5','-','E5','D5','C5','-','D5','E5','G5','-','E5','-',
+             'A5','G5','E5','D5','C5','-','E5','G5','A5','-','C6','B5','A5','-','-','-'],
+      arp:  ['A4','C5','E5','-','G4','B4','D5','-','F4','A4','C5','-','E4','G4','B4','-',
+             'A4','C5','E5','-','F4','A4','C5','-','G4','B4','D5','-','A4','C5','E5','-'],
+      bass: ['A2','-','A2','E2','G2','-','G2','D2','F2','-','F2','C2','E2','-','G2','-',
+             'A2','-','E2','G2','F2','-','C3','A2','G2','-','D3','B2','A2','E2','A2','-'],
+      drum: ['X','H','Y','H','K','H','Y','H','X','H','Y','H','K','X','Y','H',
+             'X','H','Y','H','K','H','Y','H','X','K','Y','K','X','H','Y','S'],
+    },
+    shrine: {
+      id: 'shrine', title: 'Moonlit Torii', jp: 'ด่าน 4 · ศาลเจ้าจันทร์เพ็ญ',
+      stepMs: 168, leadWave: 'triangle', harmWave: 'sine',
+      lead: ['E5','-','F5','A5','B5','-','A5','F5','E5','-','C5','B4','E5','-','-','-',
+             'A5','-','B5','C6','E6','-','C6','B5','A5','F5','E5','F5','E5','-','-','-'],
+      arp:  ['E4','B4','E5','-','F4','C5','F5','-','A4','E5','A5','-','E4','B4','E5','-',
+             'A4','E5','A5','-','C5','E5','A5','-','F4','C5','A4','-','E4','B4','E5','-'],
+      bass: ['E2','-','-','B2','F2','-','-','C3','A2','-','-','E2','E2','-','B2','-',
+             'A2','-','-','E2','C3','-','-','G2','F2','-','C2','-','E2','-','B2','-'],
+      drum: ['T','.','.','H','T','.','S','.','T','.','H','.','T','T','S','.',
+             'T','.','.','H','T','.','S','H','T','.','T','.','T','S','T','.'],
+    },
+    rooftop: {
+      id: 'rooftop', title: '17:00 Clocktower Ascent', jp: 'ด่าน 5 · ดาดฟ้าหอนาฬิกาจันทรา',
+      stepMs: 140, leadWave: 'sawtooth', harmWave: 'square',
+      lead: ['E5','G5','B5','-','C6','B5','A5','G5','F#5','-','A5','G5','F#5','E5','D#5','-',
+             'E5','G5','B5','E6','D6','-','C6','B5','A5','G5','F#5','G5','E5','-','-','-'],
+      arp:  ['E4','B4','G4','B4','C5','G4','E4','G4','D4','A4','F#4','A4','B3','F#4','D#4','F#4',
+             'E4','B4','G4','B4','G4','D5','B4','D5','C5','A4','F#4','A4','E4','B4','E5','-'],
+      bass: ['E2','E2','B2','E2','C3','C3','G2','C3','D2','D2','A2','D2','B2','B2','F#2','B2',
+             'E2','E2','B2','E2','G2','G2','D3','G2','A2','A2','B2','B2','E2','B2','E2','-'],
+      drum: ['X','C','Y','C','X','C','Y','C','X','C','Y','C','X','K','Y','C',
+             'X','C','Y','C','X','C','Y','C','X','K','Y','K','X','C','Y','S'],
+    },
+    boss: {
+      id: 'boss', title: 'Phantom Bell Showdown!', jp: 'เพลงบอส · ศึกตัดสินชะตากรรม',
+      stepMs: 122, leadWave: 'square', harmWave: 'sawtooth',
+      lead: ['E5','E5','G5','A5','Bb5','A5','G5','E5','D5','F5','A5','G5','F#5','-','B4','-',
+             'E5','G5','B5','C6','D6','C6','B5','A5','G5','F#5','E5','D#5','E5','-','-','-'],
+      arp:  ['E4','G4','B4','E5','E4','G4','Bb4','E5','D4','F4','A4','D5','B3','D#4','F#4','B4',
+             'E4','G4','B4','E5','C4','E4','G4','C5','A3','C4','E4','A4','B3','D#4','F#4','B4'],
+      bass: ['E2','E3','E2','E3','G2','G3','G2','G3','D2','D3','D2','D3','B2','B2','F#2','B2',
+             'E2','E3','E2','E3','C2','C3','C2','C3','A2','A2','B2','B2','E2','E2','B2','E2'],
+      drum: ['X','H','Y','K','X','K','Y','H','X','H','Y','K','X','S','Y','S',
+             'X','H','Y','K','X','K','Y','H','X','S','Y','K','X','K','Y','S'],
+    },
+  };
+
+  class RetroAudio {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.bgmBus = null;
+      this.sfxBus = null;
+      this.analyser = null;
+      this.freqData = null;
+      this.noiseBuf = null;
+      this.enabled = true;
+      this.unlocked = false;
+      this.bgmVolume = 0.72;
+      this.sfxVolume = 0.90;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
+      this.currentZone = 'schoolyard';
+      this.overrideTrack = null; // Used by Boss Battle or Sound Test Jukebox
+      this.bossEnragedTempo = false;
+      this.silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      this.wavCache = {};
+    }
+    updateButtonLabel() {
+      if (!ui.btnAudio) return;
+      if (!this.enabled) {
+        ui.btnAudio.textContent = '🔇 ปิดเสียง';
+        ui.btnAudio.classList.remove('ring-2', 'ring-[#fde047]');
+      } else if (!this.unlocked) {
+        ui.btnAudio.textContent = '🔔 แตะเปิดเสียง';
+        ui.btnAudio.classList.add('ring-2', 'ring-[#fde047]');
+      } else {
+        ui.btnAudio.textContent = '🔊 เสียง: เปิด';
+        ui.btnAudio.classList.remove('ring-2', 'ring-[#fde047]');
+      }
+    }
+    applyVolumes() {
+      if (this.bgmBus) this.bgmBus.gain.value = this.enabled ? this.bgmVolume : 0;
+      if (this.sfxBus) this.sfxBus.gain.value = this.enabled ? this.sfxVolume : 0;
+    }
+    setBgmVolume(v) {
+      this.bgmVolume = Math.max(0, Math.min(1, v));
+      this.applyVolumes();
+    }
+    setSfxVolume(v) {
+      this.sfxVolume = Math.max(0, Math.min(1, v));
+      this.applyVolumes();
+    }
+    init() {
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      } catch (_) {}
+
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.92;
+
+          // Warm SNES-style lowpass filter on BGM bus
+          const bgmFilter = this.ctx.createBiquadFilter();
+          bgmFilter.type = 'lowpass';
+          bgmFilter.frequency.value = 3600;
+          bgmFilter.Q.value = 0.8;
+
+          this.bgmBus = this.ctx.createGain();
+          this.sfxBus = this.ctx.createGain();
+          this.bgmBus.connect(bgmFilter);
+          bgmFilter.connect(this.master);
+          this.sfxBus.connect(this.master);
+
+          // Analyser for Jukebox live spectrum
+          if (typeof this.ctx.createAnalyser === 'function') {
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 64;
+            this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+          }
+
+          let tail = this.master;
+          if (typeof this.ctx.createDynamicsCompressor === 'function') {
+            const comp = this.ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.ratio.value = 6;
+            tail.connect(comp);
+            tail = comp;
+          }
+          if (this.analyser) {
+            tail.connect(this.analyser);
+            this.analyser.connect(this.ctx.destination);
+          } else {
+            tail.connect(this.ctx.destination);
+          }
+
+          // Pre-generate 0.35s reusable white noise buffer for snappy drums & sword swooshes
+          const nLen = Math.floor(this.ctx.sampleRate * 0.35);
+          this.noiseBuf = this.ctx.createBuffer(1, nLen, this.ctx.sampleRate);
+          const nData = this.noiseBuf.getChannelData(0);
+          for (let i = 0; i < nLen; i++) nData[i] = Math.random() * 2 - 1;
+
+          this.applyVolumes();
+          this.ctx.onstatechange = () => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.unlocked = true;
+              this.updateButtonLabel();
+            }
+          };
+        }
+      }
+
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.unlocked = true;
+              this.updateButtonLabel();
+              if (!this.bgmTimer && this.enabled) this.startBgm();
+            }
+          }).catch(() => {});
+        }
+        if (!this.unlocked) {
+          try {
+            const b = this.ctx.createBuffer(1, 1, 22050);
+            const s = this.ctx.createBufferSource();
+            s.buffer = b; s.connect(this.ctx.destination); s.start(0);
+          } catch (_) {}
+          try {
+            const el = new Audio(this.silentWav);
+            el.volume = 0.01;
+            const p = el.play();
+            if (p && p.catch) p.catch(() => {});
+          } catch (_) {}
+          if (this.ctx.state === 'running') this.unlocked = true;
+        }
+      }
+      if (this.enabled && !this.bgmTimer) this.startBgm();
+      this.updateButtonLabel();
+    }
+    toggle() {
+      if (!this.unlocked && this.enabled) {
+        this.init();
+        this.unlocked = true;
+        this.updateButtonLabel();
+        this.sfx('coin');
+        this.startBgm();
+        return;
+      }
+      this.enabled = !this.enabled;
+      this.applyVolumes();
+      if (this.enabled) {
+        this.init();
+        this.sfx('coin');
+        this.startBgm();
+      } else {
+        this.stopBgm();
+      }
+      this.updateButtonLabel();
+    }
+    fallbackBeep(freq, dur, vol) {
+      try {
+        const key = `${Math.round(freq)}_${Math.round(dur * 100)}`;
+        if (!this.wavCache[key]) this.wavCache[key] = makeBeepWavUri(freq, dur, Math.min(0.6, vol * 1.8));
+        const a = new Audio(this.wavCache[key]);
+        a.volume = Math.min(1, vol * 2.0 * this.sfxVolume);
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (_) {}
+    }
+    tone(freq, dur, type = 'square', vol = 0.22, slideTo = null, delay = 0, bus = 'sfx', detune = 0) {
+      if (!this.enabled || !freq) return;
+      if (!this.ctx) this.init();
+      if (!this.ctx || this.ctx.state !== 'running') {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (bus === 'sfx' && delay === 0 && vol >= 0.14) this.fallbackBeep(freq, Math.min(0.14, dur), vol);
+        return;
+      }
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), now);
+      if (detune) osc.detune.setValueAtTime(detune, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.009);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      const target = bus === 'bgm' ? (this.bgmBus || this.master) : (this.sfxBus || this.master);
+      gain.connect(target || this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+    noise(dur, vol = 0.18, filterFreq = 2600, filterType = 'bandpass', delay = 0, bus = 'sfx') {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running' || !this.noiseBuf) return;
+      const now = this.ctx.currentTime + delay;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const flt = this.ctx.createBiquadFilter();
+      flt.type = filterType;
+      flt.frequency.setValueAtTime(filterFreq, now);
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt);
+      flt.connect(gain);
+      const target = bus === 'bgm' ? (this.bgmBus || this.master) : (this.sfxBus || this.master);
+      gain.connect(target || this.ctx.destination);
+      src.start(now);
+      src.stop(now + dur + 0.02);
+    }
+    drum(code, mult = 1) {
+      if (code === '.' || !this.ctx || this.ctx.state !== 'running') return;
+      const v = mult;
+      if (code === 'K' || code === 'X') {
+        this.tone(135, 0.09, 'sine', 0.28 * v, 42, 0, 'bgm');
+      }
+      if (code === 'T') {
+        // Sacred Taiko drum hit
+        this.tone(110, 0.16, 'sine', 0.30 * v, 48, 0, 'bgm');
+        this.noise(0.05, 0.09 * v, 900, 'lowpass', 0, 'bgm');
+      }
+      if (code === 'S' || code === 'Y') {
+        this.noise(0.085, 0.16 * v, 2400, 'highpass', 0, 'bgm');
+        this.tone(195, 0.05, 'triangle', 0.12 * v, 95, 0, 'bgm');
+      }
+      if (code === 'H' || code === 'X' || code === 'Y') {
+        this.noise(0.032, 0.08 * v, 7200, 'highpass', 0, 'bgm');
+      }
+      if (code === 'C') {
+        // Metallic Clocktower Tick!
+        this.tone(1760, 0.025, 'square', 0.08 * v, 1320, 0, 'bgm');
+      }
+    }
+    // Character-specific expressive JRPG dialogue voices!
+    voice(portrait = 'mina') {
+      if (!this.enabled) return;
+      const j = (Math.random() - 0.5) * 45;
+      switch (portrait) {
+        case 'mina':      this.tone(590 + j, 0.045, 'triangle', 0.16, 650 + j); break;
+        case 'senpai':    this.tone(285 + j * 0.5, 0.05, 'square', 0.12, 260); break;
+        case 'shop':      this.tone(430 + j, 0.05, 'triangle', 0.16, 470); break;
+        case 'mio':       this.tone(680 + j, 0.04, 'triangle', 0.16, 760); break;
+        case 'librarian': this.tone(205 + j * 0.4, 0.06, 'sawtooth', 0.11, 185); break;
+        case 'luckycat':  this.tone(540, 0.05, 'triangle', 0.18, 760); this.tone(740, 0.07, 'triangle', 0.15, 480, 0.045); break;
+        case 'yui':       this.tone(520 + j * 0.7, 0.055, 'sine', 0.18, 560); break;
+        case 'boss':
+        case 'clockboss': this.tone(132 + j * 0.3, 0.09, 'sawtooth', 0.18, 92); break;
+        default:          this.tone(420, 0.04, 'sine', 0.12); break;
+      }
+    }
+    sfx(name) {
+      switch (name) {
+        case 'step':
+          this.noise(0.025, 0.07, 1100, 'lowpass');
+          this.tone(130 + Math.random() * 35, 0.025, 'triangle', 0.06, 75);
+          break;
+        case 'jump':
+          this.tone(250, 0.11, 'square', 0.20, 560);
+          this.tone(330, 0.09, 'triangle', 0.15, 680, 0.02);
+          break;
+        case 'djump':
+          this.tone(420, 0.10, 'triangle', 0.24, 880);
+          this.tone(660, 0.12, 'sine', 0.20, 1220, 0.04);
+          break;
+        case 'slash':
+        case 'slash1':
+          this.noise(0.065, 0.22, 2600, 'bandpass');
+          this.tone(480, 0.075, 'sawtooth', 0.16, 175);
+          break;
+        case 'slash2':
+          this.noise(0.07, 0.24, 3400, 'bandpass');
+          this.tone(620, 0.08, 'sawtooth', 0.18, 220);
+          break;
+        case 'slash3':
+          // Finishing combo spin: heavy swoosh + metallic golden ring!
+          this.noise(0.11, 0.28, 3900, 'bandpass');
+          this.tone(760, 0.10, 'sawtooth', 0.22, 240);
+          this.tone(1046, 0.16, 'triangle', 0.22, 1318, 0.03);
+          break;
+        case 'hit':
+          this.noise(0.06, 0.26, 1400, 'lowpass');
+          this.tone(185, 0.09, 'square', 0.24, 62);
+          break;
+        case 'crit':
+          this.noise(0.08, 0.28, 2200, 'bandpass');
+          this.tone(220, 0.08, 'square', 0.24, 80);
+          this.tone(784, 0.09, 'square', 0.22, 1175, 0.02);
+          this.tone(1046, 0.15, 'triangle', 0.26, 1568, 0.06);
+          break;
+        case 'enemyDefeat':
+          this.tone(360, 0.07, 'square', 0.18, 180);
+          this.tone(540, 0.11, 'triangle', 0.20, 920, 0.05);
+          break;
+        case 'skill':
+          this.noise(0.12, 0.18, 4200, 'highpass');
+          [523, 659, 880, 1175].forEach((f, i) => this.tone(f, 0.13, 'triangle', 0.22, f * 1.1, i * 0.025));
+          break;
+        case 'tempest':
+          this.noise(0.28, 0.26, 2800, 'bandpass');
+          [523, 659, 784, 1046, 1319, 1568].forEach((f, i) => {
+            this.tone(f, 0.18, 'triangle', 0.24, f * 1.15, i * 0.035);
+            this.tone(f * 0.5, 0.16, 'square', 0.12, f * 0.55, i * 0.035);
+          });
+          break;
+        case 'dash':
+          this.noise(0.09, 0.20, 3600, 'highpass');
+          this.tone(340, 0.10, 'triangle', 0.20, 720);
+          break;
+        case 'hurt':
+          this.noise(0.10, 0.24, 900, 'lowpass');
+          this.tone(190, 0.19, 'sawtooth', 0.26, 62);
+          this.tone(140, 0.20, 'square', 0.18, 55, 0.03);
+          break;
+        case 'telegraph':
+          this.tone(880, 0.07, 'square', 0.20, 1180);
+          this.tone(880, 0.09, 'square', 0.22, 1320, 0.09);
+          break;
+        case 'coin':
+          this.tone(988, 0.06, 'square', 0.20);
+          this.tone(1319, 0.15, 'square', 0.20, null, 0.055);
+          break;
+        case 'loot':
+          this.tone(784, 0.06, 'triangle', 0.24);
+          this.tone(1046, 0.08, 'triangle', 0.24, null, 0.045);
+          this.tone(1568, 0.13, 'sine', 0.22, null, 0.09);
+          break;
+        case 'equip':
+          this.tone(520, 0.04, 'square', 0.18, 780);
+          this.tone(1040, 0.08, 'triangle', 0.20, 1280, 0.045);
+          break;
+        case 'craft':
+          // Anvil Clink-Clink + Triumphant Item Fanfare!
+          this.tone(1480, 0.07, 'square', 0.22, 1320, 0);
+          this.tone(1760, 0.08, 'square', 0.24, 1580, 0.12);
+          [523, 659, 784, 1046].forEach((f, i) => {
+            this.tone(f, 0.16, 'triangle', 0.24, null, 0.24 + i * 0.065);
+            this.tone(f * 0.5, 0.14, 'square', 0.11, null, 0.24 + i * 0.065);
+          });
+          break;
+        case 'heal':
+          [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, 'sine', 0.25, f * 1.03, i * 0.055));
+          break;
+        case 'save':
+          // Peaceful Retro JRPG Inn Rest Chord!
+          [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.22, null, i * 0.075));
+          break;
+        case 'chest':
+          [523, 587, 659, 784, 1046].forEach((f, i) => {
+            this.tone(f, 0.15, 'square', 0.20, null, i * 0.065);
+            this.tone(f * 1.5, 0.12, 'triangle', 0.12, null, i * 0.065);
+          });
+          break;
+        case 'bell':
+          // Resonant Twilight School Bell Toll!
+          this.tone(246.9, 0.9, 'sine', 0.32, 242);
+          this.tone(493.8, 0.65, 'triangle', 0.18, 488, 0.01);
+          this.tone(740, 0.45, 'sine', 0.12, 732, 0.02);
+          break;
+        case 'levelup':
+          [523, 659, 784, 1046, 784, 1046, 1319].forEach((f, i) => {
+            this.tone(f, 0.16, 'square', 0.22, null, i * 0.075);
+            this.tone(f * 0.5, 0.16, 'triangle', 0.16, null, i * 0.075);
+          });
+          break;
+        case 'talk':
+          this.voice('mina');
+          break;
+        case 'victory':
+          const notes = [523, 659, 784, 1046, 988, 1046, 1319, 1568];
+          notes.forEach((f, i) => {
+            this.tone(f, 0.22, 'square', 0.22, null, i * 0.105);
+            this.tone(f * 0.5, 0.22, 'triangle', 0.18, null, i * 0.105);
+          });
+          break;
+      }
+    }
+    getActiveTrackKey() {
+      if (this.overrideTrack && BGM_TRACKS[this.overrideTrack]) return this.overrideTrack;
+      if (state.mode === 'title') return 'title';
+      return BGM_TRACKS[this.currentZone] ? this.currentZone : 'schoolyard';
+    }
+    setOverrideTrack(trackId, enraged = false) {
+      if (this.overrideTrack === trackId && this.bossEnragedTempo === enraged) return;
+      this.overrideTrack = trackId;
+      this.bossEnragedTempo = enraged;
+      this.bgmStep = 0;
+      if (this.bgmTimer) this.startBgm();
+    }
+    startBgm() {
+      if (!this.enabled) return;
+      if (this.bgmTimer) clearInterval(this.bgmTimer);
+      const key = this.getActiveTrackKey();
+      const tr = BGM_TRACKS[key] || BGM_TRACKS.schoolyard;
+      const stepMs = (key === 'boss' && this.bossEnragedTempo) ? Math.round(tr.stepMs * 0.88) : tr.stepMs;
+
+      const tick = () => {
+        if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+        const curKey = this.getActiveTrackKey();
+        const curTr = BGM_TRACKS[curKey] || BGM_TRACKS.schoolyard;
+        const idx = this.bgmStep % curTr.lead.length;
+        const volMult = state.mode === 'playing' || state.mode === 'title' ? 1.0 : 0.62;
+
+        const leadHz = n2f(curTr.lead[idx]);
+        const arpHz  = n2f(curTr.arp[idx]);
+        const bassHz = n2f(curTr.bass[idx]);
+        const drumCode = curTr.drum[idx];
+
+        // Channel 1: Lead Melody (with subtle SNES detuned layer)
+        if (leadHz) {
+          this.tone(leadHz, stepMs / 1000 * 1.15, curTr.leadWave, 0.115 * volMult, null, 0, 'bgm', 0);
+          this.tone(leadHz, stepMs / 1000 * 1.1, 'triangle', 0.065 * volMult, null, 0, 'bgm', 7);
+        }
+        // Channel 2: Harmony / Arpeggio Sparkle
+        if (arpHz) {
+          this.tone(arpHz, stepMs / 1000 * 0.85, curTr.harmWave, 0.068 * volMult, null, 0, 'bgm');
+        }
+        // Channel 3: Walking Bassline
+        if (bassHz) {
+          this.tone(bassHz, stepMs / 1000 * 1.35, 'triangle', 0.175 * volMult, null, 0, 'bgm');
+        }
+        // Channel 4: Synthesized Chiptune Drum Kit
+        if (drumCode && drumCode !== '.') {
+          this.drum(drumCode, volMult);
+        }
+        this.bgmStep++;
+      };
+      this.bgmTimer = setInterval(tick, stepMs);
+    }
+    setZone(z) {
+      if (this.currentZone !== z) {
+        this.currentZone = z;
+        if (!this.overrideTrack) {
+          this.bgmStep = 0;
+          if (this.bgmTimer) this.startBgm();
+        }
+      }
+    }
+    stopBgm() {
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    }
+  }
+  const audio = new RetroAudio();
+
+  const unlockOnGesture = () => {
+    if (audio.enabled) audio.init();
+  };
+  ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click', 'keydown'].forEach(evt => {
+    window.addEventListener(evt, unlockOnGesture, { passive: true, capture: true });
+  });
+  audio.updateButtonLabel();
+
+  // =========================================================================
+  // 3. CRISP PIXEL-ART SPRITES & PORTRAITS (2x–3x WORLD SCALE!)
+  // =========================================================================
+  const PALETTE = {
+    '.': null,
+    'K': '#181026', // Ink outline
+    'H': '#261c3d', // Dark hair
+    'h': '#4c3d75', // Hair highlight
+    'R': '#f43f5e', // Sakura red
+    'r': '#be123c', // Dark red
+    'S': '#ffdfc4', // Skin tone
+    's': '#f2b895', // Skin shadow
+    'P': '#fda4af', // Blush / sakura pink
+    'W': '#ffffff', // White
+    'w': '#dbeafe', // Off-white shadow
+    'N': '#1e3a8a', // Navy
+    'n': '#172554', // Deep navy
+    'B': '#78350f', // Brown
+    'b': '#b45309', // Light brown / amber
+    'Y': '#fde047', // Gold
+    'y': '#eab308', // Dark gold
+    'C': '#38bdf8', // Cyan
+    'c': '#0284c7', // Deep cyan
+    'G': '#22c55e', // Green
+    'g': '#15803d', // Dark green
+    'V': '#a855f7', // Purple
+    'v': '#581c87', // Dark purple
+    'E': '#ef4444', // Glowing red
+    'M': '#94a3b8', // Silver / stone
+    'm': '#475569', // Dark stone / metal
+  };
+
+  // Schoolgirl Mina (16x20 -> drawn at scale 2 = 32x40 px!)
+  const MINA_SPRITES = {
+    idle0: [
+      '....KKKKKK......',
+      '...KHHHHHHK.....',
+      '..KHHhHHHHHKR...',
+      '.KHHHHHHHHHKKr..',
+      '.KHHSSSSSSHHKHK.',
+      '..KHSSKSSKSHKHK.',
+      '..KHSPSSSSPHKK..',
+      '...KKSSSSKK.....',
+      '...KWWNNWWK.....',
+      '..KWWWRRWWWK....',
+      '..KSWWWRWWSK....',
+      '..KSSWWWWSSK....',
+      '...KNNNNNNK.....',
+      '..KNNnNNnNNK....',
+      '..KNNNNNNNNK....',
+      '...KKSSKKSSK....',
+      '....KWWKKWWK....',
+      '....KWWKKWWK....',
+      '....KBBKKBBK....',
+      '....KKKKKKKK....',
+    ],
+    idle1: [
+      '................',
+      '....KKKKKK......',
+      '...KHHHHHHK.....',
+      '..KHHhHHHHHKR...',
+      '.KHHHHHHHHHKKr..',
+      '.KHHSSSSSSHHKHK.',
+      '..KHSSKSSKSHKHK.',
+      '..KHSPSSSSPHKK..',
+      '...KKSSSSKK.....',
+      '...KWWNNWWK.....',
+      '..KWWWRRWWWK....',
+      '..KSWWWRWWSK....',
+      '..KSSWWWWSSK....',
+      '...KNNNNNNK.....',
+      '..KNNnNNnNNK....',
+      '..KNNNNNNNNK....',
+      '...KKSSKKSSK....',
+      '....KWWKKWWK....',
+      '....KBBKKBBK....',
+      '....KKKKKKKK....',
+    ],
+    run0: [
+      '....KKKKKK......',
+      '...KHHHHHHK..R..',
+      '..KHHhHHHHHKRr..',
+      '.KHHHHHHHHHKKH..',
+      '.KHHSSSSSSHHKHK.',
+      '..KHSSKSSKSHKK..',
+      '..KHSPSSSSPHK...',
+      '...KKSSSSKK.....',
+      '...KWWNNWWK.....',
+      '..KWWWRRWWWK....',
+      '.KSSWWWRWWSSK...',
+      '.KSSWWWWWWSSK...',
+      '..KNNNNNNNNK....',
+      '.KNNnNNNNnNNK...',
+      '..KKKKKKKKKK....',
+      '..KSSK....KSSK..',
+      '.KWWK......KWWK.',
+      '.KBBK......KBBK.',
+      '.KKKK......KKKK.',
+      '................',
+    ],
+    run1: [
+      '.....KKKKKK.....',
+      '....KHHHHHHK....',
+      '...KHHhHHHHHKR..',
+      '..KHHHHHHHHHKKr.',
+      '..KHHSSSSSSHHKHK',
+      '...KHSSKSSKSHKK.',
+      '...KHSPSSSSPHK..',
+      '....KKSSSSKK....',
+      '....KWWNNWWK....',
+      '...KWWWRRWWWK...',
+      '...KSSWWRWSSK...',
+      '....KWWWWWWK....',
+      '...KNNNNNNNNK...',
+      '...KNNnNNnNNK...',
+      '....KKKKKKKK....',
+      '.....KSSKSSK....',
+      '....KWWKKWWK....',
+      '....KBBKKBBK....',
+      '....KKKKKKKK....',
+      '................',
+    ],
+    jump: [
+      '....KKKKKK......',
+      '...KHHHHHHK.R...',
+      '..KHHhHHHHHKr...',
+      '.KHHHHHHHHHKKH..',
+      '.KHHSSSSSSHHKHK.',
+      '..KHSSKSSKSHKK..',
+      '..KHSPSSSSPHK...',
+      '..KKKSSSSKKK....',
+      '.KSSKWWNNWWKSS..',
+      '.KSSWWWRRWWWSS..',
+      '..KKWWWWWWWWKK..',
+      '...KNNNNNNNNK...',
+      '..KNNnNNNNnNNK..',
+      '..KKKKKKKKKKKK..',
+      '..KSSK....KSSK..',
+      '..KWWK....KWWK..',
+      '..KBBK.....KBBK.',
+      '..KKKK.....KKKK.',
+      '................',
+      '................',
+    ],
+    attack: [
+      '....KKKKKK......',
+      '...KHHHHHHK..R..',
+      '..KHHhHHHHHKRr..',
+      '.KHHHHHHHHHKKH..',
+      '.KHHSSSSSSHHKHK.',
+      '..KHSSKSSKSHKK..',
+      '..KHSPSSSSPHK...',
+      '...KKSSSSKK.....',
+      '...KWWNNWWKK....',
+      '..KWWWRRWWWSSK..',
+      '..KSWWWRWWWSSK..',
+      '...KWWWWWWWKK...',
+      '..KNNNNNNNNK....',
+      '.KNNnNNNNnNNK...',
+      '..KKKKKKKKKK....',
+      '..KSSK...KSSK...',
+      '.KWWK.....KWWK..',
+      '.KBBK.....KBBK..',
+      '.KKKK.....KKKK..',
+      '................',
+    ],
+  };
+
+  // Dialogue Portraits (16x16)
+  const PORTRAITS = {
+    mina: [
+      '....KKKKKKKK....',
+      '...KHHHHHHHHK...',
+      '..KHHhHHHHHHKR..',
+      '.KHHHHHHHHHHKKr.',
+      '.KHHHSSSSSSHHKHK',
+      '.KHHSSSSSSSSHKHK',
+      '.KHHSSKSSKSSHKHK',
+      '.KHHSSKSSKSSHK..',
+      '.KHHSPSSSSPSHK..',
+      '..KHHSSSSSSHK...',
+      '...KKSSSSSSK....',
+      '..KWWNNNNNNWWK..',
+      '.KWWWWRRRRWWWWK.',
+      '.KWWWWWRRWWWWWK.',
+      '.KWWWWWWWWWWWWK.',
+      '..KKKKKKKKKKKK..',
+    ],
+    senpai: [
+      '...KKKKKKKKKK...',
+      '..KHHHHHHHHHHK..',
+      '.KHHhHHHHHHHHHK.',
+      '.KHHHHSSSSHHHHK.',
+      '.KHHHSSSSSSHHHK.',
+      '.KHHSSKSSKSSHHK.',
+      '.KHHSSKSSKSSHHK.',
+      '..KHSSSSSSSSHK..',
+      '..KKSSsSSsSSKK..',
+      '...KKSSSSSSKK...',
+      '..KNNNNNNNNNNK..',
+      '.KNNNWWYYWWNNNK.',
+      '.KNNNWWYYWWNNNK.',
+      '.KNNNNNNNNNNNNK.',
+      '.KNNnNNNNNNnNNK.',
+      '..KKKKKKKKKKKK..',
+    ],
+    shop: [
+      '....KKKKKKKK....',
+      '..KKBBBBBBBBKK..',
+      '.KBBbBBBBBBBBBK.',
+      '.KBBBSSSSSSBBBK.',
+      '.KBBSSSSSSSSBBK.',
+      '.KBBSSKSSKSSBBK.',
+      '.KBBSPSSSSPSBBK.',
+      '..KBBSSSSSSBBK..',
+      '...KKSSSSSSKK...',
+      '..KRRRRRRRRRRK..',
+      '.KRRRWWWWWWWRRK.',
+      '.KRRWWWWWWWWWRK.',
+      '.KRRRRRRRRRRRRK.',
+      '.KRRrRRRRRRrRRK.',
+      '.KRRRRRRRRRRRRK.',
+      '..KKKKKKKKKKKK..',
+    ],
+    mio: [
+      '...KKKKKKKKKK...',
+      '..KbbbbbbbbbbK..',
+      '.KbbYbbbbbbYbbK.',
+      '.KbbKYYYYYYKbbK.',
+      '.KbbbSSSSSSbbbK.',
+      '.KbbSSKSSKSSbbK.',
+      '.KbbSPSSSSPSbbK.',
+      '..KbbSSSSSSbbK..',
+      '...KKSSSSSSKK...',
+      '..KGGWWWWWWGGK..',
+      '.KGGGWWYYWWGGGK.',
+      '.KGGWWWWWWWWGGK.',
+      '.KGGGGGGGGGGGGK.',
+      '.KGGgGGGGGGgGGK.',
+      '.KGGGGGGGGGGGGK.',
+      '..KKKKKKKKKKKK..',
+    ],
+    librarian: [
+      '...KKKKKKKKKK...',
+      '..KMMMMMMMMMMK..',
+      '.KMMmMMMMMMmMMK.',
+      '.KMMMSSSSSSMMMK.',
+      '.KMMSSSSSSSSMMK.',
+      '.KMMCCKSSKCCMMK.',
+      '.KMMSSSSSSSSMMK.',
+      '..KMMWWWWWWMMK..',
+      '...KKWWWWWWKK...',
+      '..KBBBBBBBBBBK..',
+      '.KBBBWWYYWWBBBK.',
+      '.KBBBBBBBBBBBBK.',
+      '.KBBbBBBBBBbBBK.',
+      '.KBBBBBBBBBBBBK.',
+      '.KBBBBBBBBBBBBK.',
+      '..KKKKKKKKKKKK..',
+    ],
+    luckycat: [
+      '..KKK......KKK..',
+      '.KWWWK....KWWWK.',
+      '.KWWPKKKKKKPWWK.',
+      '.KWWWWWWWWWWWWK.',
+      'KWWWWWWWWWWWWWWK',
+      'KWWWKKWWWWKKWWWK',
+      'KWWWKKWWWWKKWWWK',
+      'KWWPPWWKKWWPPWWK',
+      '.KWWWWWWWWWWWWK.',
+      '..KWWWRRRRWWWK..',
+      '.KWWWRRYYRRWWWK.',
+      '.KWWWWYYYYWWWWK.',
+      '.KWWWWYYYYWWWWK.',
+      '..KWWWWWWWWWWK..',
+      '...KKKKKKKKKK...',
+      '................',
+    ],
+    yui: [
+      '...KKKKKKKKKK...',
+      '..KBBBBBBBBBBK..',
+      '.KBBbBBPPBBbBBK.',
+      '.KBBBbRRRRbBBBK.',
+      '.KBBBSSSSSSBBBK.',
+      '.KBBSSKSSKSSBBK.',
+      '.KBBSSKSSKSSBBK.',
+      '.KBBSPSSSSPSBBK.',
+      '.KBBBSSSSSSBBBK.',
+      '.KBBKKSSSSKKBBK.',
+      '.KBBKWWWWWWKBBK.',
+      '.KBBKWWRRWWKBBK.',
+      '.KBBKRRRRRRKBBK.',
+      '..KKKRRrRRRKKK..',
+      '....KRRRRRRK....',
+      '....KKKKKKKK....',
+    ],
+    boss: [
+      '....KKKKKKKK....',
+      '..KKvvvvvvvvKK..',
+      '.KvvVVYYYYVVvvK.',
+      '.KvVVYKKKKYVVvK.',
+      'KvvVVKWWWWKVvvvK',
+      'KvvVVKWEEWKVvvvK',
+      'KvvVVKWWWWKVvvvK',
+      'KvvVVKKKKKKVVvvK',
+      '.KvvVVRRRRVVvvK.',
+      '.KvvVVRYYRVVvvK.',
+      'KvvVVVVVVVVVVvvK',
+      'KvvVVvYYYYvVVvvK',
+      '.KvvVvYYYYvVvvK.',
+      '..KvvVVVVVVvvK..',
+      '...KKvvvvvvKK...',
+      '.....KKKKKK.....',
+    ],
+    clockboss: [
+      '....KKKKKKKK....',
+      '..KKYYYYYYYYKK..',
+      '.KYYyYYWWYYyYYK.',
+      '.KYyYKKKKKKYyYK.',
+      'KYYyKWWWWWWKyYYK',
+      'KYYyKWCCWCCKyYYK',
+      'KYYyKWWKKWWKyYYK',
+      'KYYyKWWWWWWKyYYK',
+      '.KYYKKKKKKKKYYK.',
+      '.KyyYVVEEVVYyyK.',
+      'KyyyYVVYYVVYyyyK',
+      'KyyYYVVVVVVYYyyK',
+      '.KyyYVVVVVVYyyK.',
+      '..KyyYYYYYYyyK..',
+      '...KKyyyyyyKK...',
+      '.....KKKKKK.....',
+    ],
+    narrator: [
+      '................',
+      '......PPPP......',
+      '.....PPWWPP.....',
+      '....PPWWWWPP....',
+      '..PPPPWWWWPPPP..',
+      '.PPWWPYYYYPWWPP.',
+      '.PWWWPYYYYPWWWP.',
+      '..PPPYYYYYYPPP..',
+      '...PPWWYYWWPP...',
+      '..PPWWPYYPWWPP..',
+      '..PWWWP..PWWWP..',
+      '...PPP....PPP...',
+      '......YYYY......',
+      '.....YYYYYY.....',
+      '......YYYY......',
+      '................',
+    ],
+  };
+
+  // Enemy Sprites (scale 2 = 32x22..32x28, Bosses scale 3 = 60x54!)
+  const ENEMY_SPRITES = {
+    slime0: [
+      '................',
+      '.....KKKKKK.....',
+      '...KKVVVVVVKK...',
+      '..KVVvVVVVVVVK..',
+      '.KVVVWWVVWWVVVK.',
+      '.KVVVWKVVWKVVVK.',
+      '.KVVVVVVVVVVVVK.',
+      'KVVVvVVPPVVvVVVK',
+      'KVVVVVVVVVVVVVVK',
+      'KvvVVVVVVVVVVvvK',
+      '.KKKKKKKKKKKKKK.',
+    ],
+    slime1: [
+      '................',
+      '................',
+      '....KKKKKKKK....',
+      '..KKVVVVVVVVKK..',
+      '.KVVvVVVVVVVVVK.',
+      'KVVVVWWVVWWVVVVK',
+      'KVVVVWKVVWKVVVVK',
+      'KVVVvVVPPVVvVVVK',
+      'KvvVVVVVVVVVVvvK',
+      'KvvvVVVVVVVVvvvK',
+      '.KKKKKKKKKKKKKK.',
+    ],
+    book0: [
+      '.KKK........KKK.',
+      'KWWWK..KK..KWWWK',
+      'KWWwWKKEEKWWwWWK',
+      '.KWWwWKKKKWwWWK.',
+      '..KWWWWWWWWWWK..',
+      '...KWWKWWKWWK...',
+      '....KWRRRRWK....',
+      '.....KKKKKK.....',
+    ],
+    book1: [
+      '................',
+      '....KKKKKKKK....',
+      '..KKWWWWWWWWKK..',
+      '.KWWwWKEEKWwWWK.',
+      'KWWWWwKKKKwWWWWK',
+      'KWWwWWWWWWWWwWWK',
+      '.KKK.KRRRRK.KKK.',
+      '.....KKKKKK.....',
+    ],
+    golem0: [
+      '....KKKKKKKK....',
+      '..KKMMMMMMMMKK..',
+      '.KMMmMMMMMMmMMK.',
+      '.KMMCCMMMMCCMMK.',
+      '.KMMMMMMMMMMMMK.',
+      'KMMmMMYYYYMMmMMK',
+      'KMMMmmMMMMmmMMMK',
+      'KMMmMMMMMMMMmMMK',
+      '.KMMmMMMMMMmMMK.',
+      '.KMMMKKKKKKMMMK.',
+      '.KMMK......KMMK.',
+      '.KmmK......KmmK.',
+      '.KKKK......KKKK.',
+    ],
+    golem1: [
+      '....KKKKKKKK....',
+      '..KKMMMMMMMMKK..',
+      '.KMMmMMMMMMmMMK.',
+      '.KMMYYMMMMYYMMK.',
+      '.KMMMMMMMMMMMMK.',
+      'KMMmMMCCCCMMmMMK',
+      'KMMMmmMMMMmmMMMK',
+      'KMMmMMMMMMMMmMMK',
+      '.KMMmMMMMMMmMMK.',
+      '..KMMKKKKKKMMK..',
+      '..KMMK....KMMK..',
+      '..KmmK....KmmK..',
+      '..KKKK....KKKK..',
+    ],
+    candle0: [
+      '.......KK.......',
+      '......KCCK......',
+      '.....KCYWCK.....',
+      '......KCCK......',
+      '....KKKKKKKK....',
+      '...KWWWWWWWWK...',
+      '...KWWKWWKWWK...',
+      '...KWWWWWWWWK...',
+      '...KWWwWWwWWK...',
+      '..KKYYYYYYYYKK..',
+      '..KyyyyyyyyyyK..',
+      '...KKKKKKKKKK...',
+    ],
+    candle1: [
+      '......KK........',
+      '.....KCCK.......',
+      '.....KCYWCK.....',
+      '......KCCK......',
+      '....KKKKKKKK....',
+      '...KWWWWWWWWK...',
+      '...KWWKWWKWWK...',
+      '...KWWWWWWWWK...',
+      '...KWWwWWwWWK...',
+      '..KKYYYYYYYYKK..',
+      '..KyyyyyyyyyyK..',
+      '...KKKKKKKKKK...',
+    ],
+    cat0: [
+      '..KK......KK....',
+      '.KHHK....KHHK...',
+      '.KHHKKKKKKHHK...',
+      '.KHHHHHHHHHHK...',
+      'KHHHYYHHYYHHHK..',
+      'KHHHHHKKHHHHHK..',
+      '.KHHHHHHHHHHKK..',
+      '..KHHHHHHHHHHHK.',
+      '..KHHHHHHhHHHHK.',
+      '..KHHKHHKKHHKHK.',
+      '..KKKKKK..KKKK..',
+    ],
+    cat1: [
+      '..KK......KK....',
+      '.KHHK....KHHK...',
+      '.KHHKKKKKKHHK...',
+      '.KHHHHHHHHHHK...',
+      'KHHHYYHHYYHHHK..',
+      'KHHHHHKKHHHHHK..',
+      '.KHHHHHHHHHHK...',
+      '..KHHHHHHHHHHKK.',
+      '..KHHHHHHhHHHHHK',
+      '.KHHK.KHHK.KHHK.',
+      '.KKK..KKKK..KKK.',
+    ],
+    gacha0: [
+      '....KKKKKKKK....',
+      '..KKRRRRRRRRKK..',
+      '.KRRRRPPRRRRRRK.',
+      '.KRRRRRRRRRRRRK.',
+      '.KKKKKKKKKKKKKK.',
+      '.KWWWWWWWWWWWWK.',
+      '.KWWKWWMMWWKWWK.',
+      '.KWWWWWWWWWWWWK.',
+      '..KKWWWWWWWWKK..',
+      '...KMMKKKKMMK...',
+      '...KKKK..KKKK...',
+    ],
+    gacha1: [
+      '....KKKKKKKK....',
+      '..KKCCCCCCCCKK..',
+      '.KCCCCWWCCCCCCK.',
+      '.KCCCCCCCCCCCCK.',
+      '.KKKKKKKKKKKKKK.',
+      '.KWWWWWWWWWWWWK.',
+      '.KWWKWWYYWWKWWK.',
+      '.KWWWWWWWWWWWWK.',
+      '..KKWWWWWWWWKK..',
+      '..KMMK....KMMK..',
+      '..KKKK....KKKK..',
+    ],
+    boss0: [
+      '......KKKKKKKK......',
+      '....KKvvvvvvvvKK....',
+      '...KvvVVVVVVVVvvK...',
+      '..KvvVVYYYYYYVVvvK..',
+      '..KvVVYKKKKKKYVVvK..',
+      '.KvvVVKWWWWWWKVvvvK.',
+      '.KvvVVKWEEWEEWKvvvK.',
+      '.KvvVVKWWWWWWKVvvvK.',
+      '..KvVVKKKKKKKKVVvK..',
+      '..KvvVVvRRRRvVVvvK..',
+      '.KvvvVVvRRRRvVVvvvK.',
+      '.KvvVVVVVVVVVVVVvvK.',
+      'KvvVVVvvYYYYvvVVVvvK',
+      'KvvVVvvvYYYYvvvVVvvK',
+      '.KvvVvvVVVVVVvvVvvK.',
+      '..Kvv..KvvvvK..vvK..',
+      '..KK...KvvvK...KK...',
+      '........KKK.........',
+    ],
+    clockboss0: [
+      '......KKKKKKKK......',
+      '....KKYYYYYYYYKK....',
+      '...KYYyYYWWYYyYYK...',
+      '..KYYyYKKKKKKYyYYK..',
+      '.KYYyYKWWWWWWKYyYYK.',
+      '.KYyYKWCCWWCCWKYyYK.',
+      '.KYyYKWWKKKKWWKYyYK.',
+      '.KYYyYKWWWWWWKYyYYK.',
+      '..KYYyKKKKKKKKyYYK..',
+      '..KyyYvvRRRRvvYyyK..',
+      '.KyyyYvvRYYRvvYyyyK.',
+      'KyyYYYvvYYYYvvYYYyyK',
+      'KyyYvvYYYYYYYYvvYyyK',
+      '.KyyYvvVVVVVVvvYyyK.',
+      '..KyyYvVVVVVVvYyyK..',
+      '...Kyy.KYYYYK.yyK...',
+      '...KK..KyyyyK..KK...',
+      '........KKKK........',
+    ],
+  };
+
+  // NPC Sprites (scale 2 = 32x32..32x36)
+  const NPC_SPRITES = {
+    senpai: [
+      '....KKKKKK......',
+      '...KHHHHHHK.....',
+      '..KHHhHHHHHK....',
+      '..KHHSSSSHHK....',
+      '..KHSSKSSKHK....',
+      '...KSSSSSSK.....',
+      '..KNNNNNNNNK....',
+      '.KWWNNNNNNWWK...',
+      '.KSSNNYYNNSSK...',
+      '..KKNNNNNNKK....',
+      '..KNNNNNNNNK....',
+      '..KNNnNNnNNK....',
+      '...KHHKKHHK.....',
+      '...KHHKKHHK.....',
+      '...KBBKKBBK.....',
+      '...KKKKKKKK.....',
+    ],
+    shop: [
+      '....KKKKKK......',
+      '...KBBBBBBK.....',
+      '..KBBbBBBBBK....',
+      '..KBBSSSSBBK....',
+      '..KBSSKSSKBK....',
+      '...KSPssPSK.....',
+      '..KRRRRRRRRK....',
+      '.KWWWRRRRWWWK...',
+      '.KSSWWWWWWSSK...',
+      '..KWWWWWWWWK....',
+      '..KRRRRRRRRK....',
+      '..KRRrRRrRRK....',
+      '...KSSKKSSK.....',
+      '...KWWKKWWK.....',
+      '...KBBKKBBK.....',
+      '...KKKKKKKK.....',
+    ],
+    mio: [
+      '....KKKKKK......',
+      '...KbbbbbbK.....',
+      '..KbYbbbbYbK....',
+      '..KbbSSSSbbK....',
+      '..KbSSKSSKbK....',
+      '...KSPssPSK.....',
+      '..KGGGGGGGGK....',
+      '.KWWGGYYGGWWK...',
+      '.KSSWWWWWWSSK...',
+      '..KGGGGGGGGK....',
+      '..KGGgGGgGGK....',
+      '...KSSKKSSK.....',
+      '...KWWKKWWK.....',
+      '...KBBKKBBK.....',
+      '...KKKKKKKK.....',
+      '................',
+    ],
+    librarian: [
+      '....KKKKKK......',
+      '...KMMMMMMK.....',
+      '..KMMmMMMMMK....',
+      '..KMMSSSSMMK....',
+      '..KMCCKSSCMK....',
+      '...KWWWWWWK.....',
+      '..KBBBBBBBBK....',
+      '.KWWBBYYBBWWK...',
+      '.KSSBBBBBBSSK...',
+      '..KBBBBBBBBK....',
+      '..KBBbBBbBBK....',
+      '...KHHKKHHK.....',
+      '...KHHKKHHK.....',
+      '...KBBKKBBK.....',
+      '...KKKKKKKK.....',
+      '................',
+    ],
+    luckycat: [
+      '..KK......KK....',
+      '.KWWK....KWWK...',
+      '.KWWKKKKKKWWK...',
+      '.KWWWWWWWWWWK...',
+      'KWWKWWWWWWKWWK..',
+      'KWWWPWWWWPWWWK..',
+      '.KWWWRRRRWWWK...',
+      '.KWWWRYYRWWWK...',
+      '.KWWWWYYWWWWK...',
+      '..KWWWWWWWWK....',
+      '..KKKKKKKKKK....',
+    ],
+    yui: [
+      '....KKKKKK......',
+      '...KBBBBBBK.....',
+      '..KBBbRRbBBK....',
+      '.KBBBSSSSBBBK...',
+      '.KBBSSKSSKBBK...',
+      '.KBBSPSSSSPBK...',
+      '.KBBBSSSSBBBK...',
+      '.KBBKWWWWKBBK...',
+      '.KBBWWWRRWWBK...',
+      '..KKWWWWWWKK....',
+      '..KRRRRRRRRK....',
+      '..KRRrRRrRRK....',
+      '..KRRRRRRRRK....',
+      '..KRRrRRrRRK....',
+      '...KWWKKWWK.....',
+      '...KRRKKRRK.....',
+      '...KKKKKKKK.....',
+      '................',
+    ],
+  };
+
+  // Fix lowercase 'k' typo guard in mio sprite cleanly by replacing row 2
+  NPC_SPRITES.mio[2] = '..KbYbbbbYbK....';
+
+  function drawPixelSprite(targetCtx, map, x, y, scale = 1, flipX = false, tint = null) {
+    const rows = map.length;
+    const cols = map[0].length;
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    for (let r = 0; r < rows; r++) {
+      const row = map[r];
+      for (let c = 0; c < cols; c++) {
+        const ch = row[c];
+        const col = PALETTE[ch];
+        if (!col) continue;
+        targetCtx.fillStyle = tint || col;
+        const dc = flipX ? (cols - 1 - c) : c;
+        targetCtx.fillRect(rx + dc * scale, ry + r * scale, scale, scale);
+      }
+    }
+  }
+
+  function renderDialoguePortrait(portraitKey) {
+    dlgPCtx.clearRect(0, 0, 16, 16);
+    const map = PORTRAITS[portraitKey] || PORTRAITS.narrator;
+    drawPixelSprite(dlgPCtx, map, 0, 0, 1, false);
+  }
+
+  drawPixelSprite(pCtx, PORTRAITS.mina, 0, 0, 1, false);
+
+  // =========================================================================
+  // 4. MATERIALS, CRAFTING RECIPES, SHOP, STORY CHAPTERS, 5 ZONES
+  // =========================================================================
+  const MATERIALS = {
+    ink:     { id: 'ink',     name: 'หยดหมึกเงา',      icon: '💧', color: '#a855f7', desc: 'ดรอปจากสไลม์หมึก / สมุดข้อสอบบิน' },
+    page:    { id: 'page',    name: 'กระดาษมนตรา',     icon: '📜', color: '#fde68a', desc: 'ดรอปจากสมุดข้อสอบบิน / ภูตเทียนไข' },
+    stone:   { id: 'stone',   name: 'ศิลาอักษร',       icon: '🪨', color: '#94a3b8', desc: 'ดรอปจากโกเล็มพจนานุกรม / หุ่นกาชา' },
+    fur:     { id: 'fur',     name: 'ขนแมวเงา',        icon: '🐾', color: '#c084fc', desc: 'ดรอปจากแมวเงาที่ถนนการค้า' },
+    gear:    { id: 'gear',    name: 'เฟืองปริศนา',     icon: '⚙️', color: '#38bdf8', desc: 'ดรอปจากหุ่นกาชา / ภูตเทียนไข' },
+    crystal: { id: 'crystal', name: 'แก่นซากุระจันทรา', icon: '💎', color: '#f472b6', desc: 'ดรอปจากบอสใหญ่ หรือหีบสมบัติลับ' },
+  };
+
+  // All Equipment Catalog (Shop + Crafted)
+  const GEAR_DB = {
+    // Weapons
+    shinai1:      { id: 'shinai1',      slot: 'weapon',    name: 'ดาบไม้ชมรมเคนโด้',       icon: '🗡️', atk: 0,  crit: 0.05, color: '#d97706' },
+    shinai2:      { id: 'shinai2',      slot: 'weapon',    name: 'ดาบไม้ขัดเงา',            icon: '🗡️', atk: 8,  crit: 0.08, color: '#fde047' },
+    talismansword:{ id: 'talismansword',slot: 'weapon',    name: 'ดาบไม้พันยันต์',          icon: '📜', atk: 12, crit: 0.10, color: '#38bdf8' },
+    sakurablade:  { id: 'sakurablade',  slot: 'weapon',    name: 'ดาบซากุระศักดิ์สิทธิ์',    icon: '🌸', atk: 16, crit: 0.16, color: '#f472b6' },
+    runeblade:    { id: 'runeblade',    slot: 'weapon',    name: 'ดาบศิลาอักษร',            icon: '⚔️', atk: 22, crit: 0.18, color: '#a855f7' },
+    lunarkatana:  { id: 'lunarkatana',  slot: 'weapon',    name: 'ดาบจันทราซากุระ',         icon: '🌙', atk: 32, crit: 0.26, color: '#fde047' },
+    // Armors
+    inkcloak:     { id: 'inkcloak',     slot: 'armor',     name: 'เสื้อคลุมผ้าหมึก',         icon: '🧥', def: 4,  maxHp: 30 },
+    shadowcoat:   { id: 'shadowcoat',   slot: 'armor',     name: 'ชุดเกราะแมวเงา',          icon: '🛡️', def: 8,  maxHp: 65 },
+    chronoarmor:  { id: 'chronoarmor',  slot: 'armor',     name: 'เกราะมิโกะแห่งกาลเวลา',   icon: '✨', def: 15, maxHp: 115 },
+    // Hats (Visibly rendered on Mina's head!)
+    beret:        { id: 'beret',        slot: 'hat',       name: 'หมวกเบเรต์ชมรมศิลปะ',     icon: '🎨', def: 2,  maxMp: 16, crit: 0.04, hatStyle: 'beret' },
+    catears:      { id: 'catears',      slot: 'hat',       name: 'ที่คาดหูแมวเงา',          icon: '🐱', def: 4,  maxMp: 22, crit: 0.10, hatStyle: 'catears' },
+    mooncrown:    { id: 'mooncrown',    slot: 'hat',       name: 'มงกุฎซากุระจันทรา',       icon: '👑', def: 7,  maxMp: 40, crit: 0.16, hatStyle: 'crown' },
+    // Accessories
+    ribbon:       { id: 'ribbon',       slot: 'accessory', name: 'ริบบิ้นซากุระนำโชค',      icon: '🎀', def: 4,  maxHp: 30 },
+  };
+
+  const CRAFT_RECIPES = [
+    // Weapons
+    { id: 'talismansword', cat: 'weapon', cost: { ink: 3, page: 2 }, desc: 'ATK +12, คริ +10% · ดาบลงอาคมกันภูตเงา' },
+    { id: 'runeblade',     cat: 'weapon', cost: { stone: 3, gear: 2, fur: 2 }, desc: 'ATK +22, คริ +18% · ฟันหนักทะลุเกราะ' },
+    { id: 'lunarkatana',   cat: 'weapon', cost: { crystal: 1, stone: 3, gear: 3 }, desc: 'ATK +32, คริ +26% · ดาบระดับตำนานออร่าทอง!' },
+    // Armors
+    { id: 'inkcloak',      cat: 'armor',  cost: { ink: 4, page: 2 }, desc: 'DEF +4, Max HP +30 · ผ้าคลุมซับแรงกระแทก' },
+    { id: 'shadowcoat',    cat: 'armor',  cost: { fur: 3, stone: 2 }, desc: 'DEF +8, Max HP +65 · ชุดเกราะเบาพริ้วไหว' },
+    { id: 'chronoarmor',   cat: 'armor',  cost: { crystal: 1, gear: 4, fur: 3 }, desc: 'DEF +15, Max HP +115 · เกราะระดับตำนาน!' },
+    // Hats
+    { id: 'beret',         cat: 'hat',    cost: { ink: 2, page: 2 }, desc: 'DEF +2, MP +16, คริ +4% · สวมโชว์บนหัวได้!' },
+    { id: 'catears',       cat: 'hat',    cost: { fur: 3, gear: 2 }, desc: 'DEF +4, MP +22, คริ +10% · หูแมวเรืองแสง!' },
+    { id: 'mooncrown',     cat: 'hat',    cost: { crystal: 1, page: 3, stone: 2 }, desc: 'DEF +7, MP +40, คริ +16% · มงกุฎทองสุดอลัง!' },
+  ];
+
+  const SHOP_ITEMS = [
+    { id: 'milk', name: 'นมสตรอว์เบอร์รี', icon: '🍓', type: 'consumable', price: 15, desc: 'ฟื้นฟู HP +55 (กด H ดื่มได้ทันที)' },
+    { id: 'melonpan', name: 'ขนมปังเมลอนสูตรลับป้าสมศรี', icon: '🍈', type: 'consumable', price: 35, desc: 'ฟื้นฟู HP เต็ม + MP +35' },
+    { id: 'shinai2', name: 'ดาบไม้ขัดเงา', icon: '🗡️', type: 'gear', price: 55, desc: 'ATK +8, คริติคอล +8% อาวุธลับชมรมเคนโด้' },
+    { id: 'ribbon', name: 'ริบบิ้นซากุระนำโชค', icon: '🎀', type: 'gear', price: 65, desc: 'DEF +4, Max HP +30 (ช่องเครื่องประดับ)' },
+    { id: 'sakurablade', name: 'ดาบซากุระศักดิ์สิทธิ์', icon: '🌸', type: 'gear', price: 130, desc: 'ATK +16, คริติคอล +16% ออร่าซากุระ!' },
+  ];
+
+  const STORY_CHAPTERS = [
+    {
+      num: 1, flag: 'prologueDone',
+      title: 'บทที่ 1: เสียงระฆังหลังเลิกเรียน',
+      summary: '17:00 น. ระฆังโบราณบนหอนาฬิกาดังก้องเองจนนักเรียนทั้งโรงเรียนหลับใหล เหลือเพียงมีนา รุ่นพี่เร็น ป้าสมศรี และน้องมิโอะนักคราฟ! มีนาต้องรวบรวมวัตถุดิบจากภูตเงาเพื่อเสริมพลังและออกตามหายูอิ',
+    },
+    {
+      num: 2, flag: 'libraryIntroDone',
+      title: 'บทที่ 2: ห้องสมุดต้องห้ามยามค่ำ',
+      summary: 'เส้นทางลัดสู่นอกโรงเรียนผ่านห้องสมุดโบราณที่เต็มไปด้วยโกเล็มพจนานุกรมและภูตเทียนไข ลุงบรรณารักษ์เผยเบาะแสว่าพลังคำสาปมีต้นกำเนิดอยู่บน "หอนาฬิกาโรงเรียน" ไม่ใช่แค่ศาลเจ้า!',
+    },
+    {
+      num: 3, flag: 'streetIntroDone',
+      title: 'บทที่ 3: รอยกลีบซากุระในย่านการค้า',
+      summary: 'มีนาตามรอยกลีบซากุระของยูอิเข้าสู่ถนนการค้าพลบค่ำ ได้พบแมวกวักคุโระเนโกะและช่วยเปิดทางขึ้นศาลเจ้าจันทร์เพ็ญ',
+    },
+    {
+      num: 4, flag: 'shrineYuiMet',
+      title: 'บทที่ 4: ศาลเจ้าจันทร์เพ็ญและราชาข้อสอบ',
+      summary: 'มีนาพบกับยูอิที่หน้าศาลเจ้าและช่วยกันปราบราชาข้อสอบปีศาจ แต่เมื่อมันพ่ายแพ้ พลังสีทองกลับพุ่งย้อนกลับไปยังดาดฟ้าหอนาฬิกาโรงเรียน — เผยตัวบงการที่แท้จริง!',
+    },
+    {
+      num: 5, flag: 'rooftopIntroDone',
+      title: 'บทที่ 5: ดาดฟ้าหอนาฬิกาจันทรา',
+      summary: 'ยูอิเปิดประตูวาร์ปส่งมีนาขึ้นสู่ดาดฟ้าหอนาฬิกาใต้แสงจันทร์ ที่นั่น "จอมมารระฆังกาลเวลา" กำลังหยุดเวลา 17:00 น. ไว้ตลอดกาล เพื่อไม่ให้วันสอบมาถึง!',
+    },
+    {
+      num: 6, flag: 'endingDone',
+      title: 'บทส่งท้าย: กาลเวลาที่เดินต่อและวันพรุ่งนี้',
+      summary: 'มีนาปราบจอมมารระฆังกาลเวลาลงได้! เข็มนาฬิกากลับมาเดินอีกครั้ง คำสาปทั้งเมืองสลายกลายเป็นพายุซากุระ มีนา ยูอิ รุ่นพี่เร็น และมิโอะพร้อมก้าวสู่วันพรุ่งนี้ไปด้วยกัน!',
+    },
+  ];
+
+  // 5 Connected Side-Scrolling Zones!
+  const ZONES = {
+    schoolyard: {
+      id: 'schoolyard',
+      name: 'ลานโรงเรียนยามเย็น',
+      width: 1520,
+      skyTop: '#2c1747', skyMid: '#9a3458', skyBot: '#f59e0b',
+      groundTop: '#854d3d', groundMain: '#522e2b',
+      platforms: [
+        { x: 265, y: 138, w: 102 },
+        { x: 640, y: 136, w: 100 },
+        { x: 790, y: 94, w: 94 },
+        { x: 930, y: 118, w: 100 },
+        { x: 1150, y: 138, w: 104 },
+      ],
+      npcs: [
+        { id: 'senpai', name: 'รุ่นพี่เร็น', sprite: 'senpai', x: 165, y: GROUND_Y - 32, w: 32, h: 32, flip: false },
+        { id: 'mio', name: 'มิโอะ (ช่างคราฟ)', sprite: 'mio', x: 295, y: GROUND_Y - 32, w: 32, h: 32, flip: true },
+        { id: 'shop', name: 'ป้าสมศรี ร้านสหกรณ์', sprite: 'shop', x: 425, y: GROUND_Y - 32, w: 32, h: 32, flip: true },
+      ],
+      savePoint: { x: 545, y: GROUND_Y, label: 'ตู้กดน้ำหน้าโรงเรียน' },
+      chests: [
+        { id: 'chest_school_1', x: 975, y: 118, gold: 35, milk: 1, mat: { ink: 2, page: 1 } },
+      ],
+      portals: [
+        { x: 1470, y: GROUND_Y, to: 'library', spawnX: 75, label: 'เข้าห้องสมุดต้องห้าม ➔' },
+      ],
+      spawns: [
+        { type: 'slime', x: 690 },
+        { type: 'slime', x: 850 },
+        { type: 'book',  x: 980, y: 120 },
+        { type: 'slime', x: 1130 },
+        { type: 'book',  x: 1260, y: 124 },
+        { type: 'slime', x: 1360 },
+      ],
+    },
+    library: {
+      id: 'library',
+      name: 'ห้องสมุดต้องห้าม',
+      width: 1480,
+      skyTop: '#1a1128', skyMid: '#3b1d4a', skyBot: '#7c2d12',
+      groundTop: '#92400e', groundMain: '#451a03',
+      platforms: [
+        { x: 320, y: 138, w: 108 },
+        { x: 495, y: 96,  w: 100 },
+        { x: 665, y: 134, w: 104 },
+        { x: 880, y: 136, w: 108 },
+        { x: 1055, y: 94, w: 102 },
+      ],
+      npcs: [
+        { id: 'librarian', name: 'ลุงบรรณารักษ์', sprite: 'librarian', x: 185, y: GROUND_Y - 32, w: 32, h: 32, flip: true },
+      ],
+      savePoint: { x: 268, y: GROUND_Y, label: 'โต๊ะอ่านหนังสือพักฟื้น' },
+      chests: [
+        { id: 'chest_lib_1', x: 542, y: 96, gold: 45, milk: 1, mat: { page: 2, stone: 2 } },
+        { id: 'chest_lib_2', x: 1102, y: 94, gold: 55, melonpan: 1, mat: { gear: 2, stone: 1 } },
+      ],
+      portals: [
+        { x: 45, y: GROUND_Y, to: 'schoolyard', spawnX: 1390, label: '⬅ กลับลานโรงเรียน' },
+        { x: 1430, y: GROUND_Y, to: 'street', spawnX: 75, label: 'ออกสู่ถนนการค้า ➔' },
+      ],
+      spawns: [
+        { type: 'book',   x: 420, y: 118 },
+        { type: 'golem',  x: 590 },
+        { type: 'candle', x: 760, y: 112 },
+        { type: 'golem',  x: 945 },
+        { type: 'candle', x: 1120, y: 118 },
+        { type: 'golem',  x: 1275 },
+      ],
+    },
+    street: {
+      id: 'street',
+      name: 'ถนนการค้าพลบค่ำ',
+      width: 1460,
+      skyTop: '#0f172a', skyMid: '#312e81', skyBot: '#7e22ce',
+      groundTop: '#64748b', groundMain: '#334155',
+      platforms: [
+        { x: 380, y: 138, w: 106 },
+        { x: 545, y: 94,  w: 102 },
+        { x: 690, y: 132, w: 100 },
+        { x: 910, y: 136, w: 108 },
+        { x: 1075, y: 94, w: 102 },
+      ],
+      npcs: [
+        { id: 'luckycat', name: 'คุโระเนโกะ (แมวกวัก)', sprite: 'luckycat', x: 205, y: GROUND_Y - 22, w: 32, h: 22, flip: true },
+      ],
+      savePoint: { x: 295, y: GROUND_Y, label: 'ตู้กดน้ำถนนการค้า' },
+      chests: [
+        { id: 'chest_street_1', x: 594, y: 94, gold: 50, melonpan: 1, mat: { fur: 2, gear: 1 } },
+        { id: 'chest_street_2', x: 1122, y: 94, gold: 65, milk: 1, mat: { fur: 2, stone: 1 } },
+      ],
+      portals: [
+        { x: 45, y: GROUND_Y, to: 'library', spawnX: 1350, label: '⬅ กลับห้องสมุดต้องห้าม' },
+        { x: 1410, y: GROUND_Y, to: 'shrine', spawnX: 70, label: 'ขึ้นศาลเจ้าจันทร์เพ็ญ ➔' },
+      ],
+      spawns: [
+        { type: 'cat',   x: 475 },
+        { type: 'gacha', x: 675 },
+        { type: 'book',  x: 825, y: 120 },
+        { type: 'cat',   x: 970 },
+        { type: 'gacha', x: 1140 },
+        { type: 'cat',   x: 1280 },
+      ],
+    },
+    shrine: {
+      id: 'shrine',
+      name: 'ศาลเจ้าจันทร์เพ็ญ',
+      width: 820,
+      skyTop: '#06081a', skyMid: '#1e1b4b', skyBot: '#3b0764',
+      groundTop: '#7c2d12', groundMain: '#431407',
+      platforms: [
+        { x: 245, y: 136, w: 86 },
+        { x: 465, y: 136, w: 86 },
+        { x: 355, y: 94,  w: 92 },
+      ],
+      npcs: [
+        { id: 'yui', name: 'ยูอิ (มิโกะฝึกหัด)', sprite: 'yui', x: 172, y: GROUND_Y - 36, w: 32, h: 36, flip: true },
+      ],
+      savePoint: { x: 115, y: GROUND_Y, label: 'โคมศักดิ์สิทธิ์หน้าศาลเจ้า' },
+      chests: [
+        { id: 'chest_shrine_1', x: 400, y: 94, gold: 80, melonpan: 1, mat: { crystal: 1 } },
+      ],
+      portals: [
+        { x: 42, y: GROUND_Y, to: 'street', spawnX: 1335, label: '⬅ กลับถนนการค้า' },
+        { x: 770, y: GROUND_Y, to: 'rooftop', spawnX: 70, label: 'วาร์ปสู่ดาดฟ้าหอนาฬิกา ➔', requiresBoss1: true },
+      ],
+      spawns: [],
+      bossType: 'boss',
+    },
+    rooftop: {
+      id: 'rooftop',
+      name: 'ดาดฟ้าหอนาฬิกาจันทรา',
+      width: 1180,
+      skyTop: '#090617', skyMid: '#2e1065', skyBot: '#991b1b',
+      groundTop: '#475569', groundMain: '#1e293b',
+      platforms: [
+        { x: 240, y: 138, w: 96 },
+        { x: 440, y: 102, w: 94 },
+        { x: 640, y: 136, w: 90 },
+        { x: 865, y: 136, w: 90 },
+        { x: 750, y: 92,  w: 96 },
+      ],
+      npcs: [],
+      savePoint: { x: 120, y: GROUND_Y, label: 'แท่นนาฬิกาพักฟื้น' },
+      chests: [
+        { id: 'chest_roof_1', x: 484, y: 102, gold: 100, melonpan: 1, mat: { gear: 3, crystal: 1 } },
+      ],
+      portals: [
+        { x: 45, y: GROUND_Y, to: 'shrine', spawnX: 700, label: '⬅ กลับศาลเจ้าจันทร์เพ็ญ' },
+      ],
+      spawns: [
+        { type: 'candle', x: 330, y: 116 },
+        { type: 'golem',  x: 490 },
+      ],
+      bossType: 'clockboss',
+    },
+  };
+
+  // =========================================================================
+  // 5. GAME STATE & INPUT
+  // =========================================================================
+  const keys = {
+    left: false, right: false, down: false,
+    jump: false, attack: false, skill: false, tempest: false, dash: false, interact: false, heal: false,
+  };
+  const prevKeys = { ...keys };
+
+  function makeInitialPlayer() {
+    return {
+      x: 82, y: GROUND_Y - 40, vx: 0, vy: 0, w: 22, h: 40,
+      facing: 1, grounded: false, coyoteTimer: 0, jumpBuf: 0, jumpsLeft: 2,
+      level: 1, exp: 0, expNext: 45,
+      maxHp: 100, hp: 100, maxMp: 50, mp: 50,
+      baseAtk: 13, baseDef: 3, gold: 20, milk: 2, melonpan: 0,
+      // 4 Equipment Slots
+      weaponId: 'shinai1',
+      armorId: null,
+      hatId: null,
+      accessoryId: null,
+      ownedGear: ['shinai1'],
+      // Monster Drop Materials
+      materials: { ink: 0, page: 0, stone: 0, fur: 0, gear: 0, crystal: 0 },
+      attackTimer: 0, attackCooldown: 0, comboStep: 0, comboWindow: 0,
+      hasHitThisSwing: new Set(),
+      dashTimer: 0, dashCooldown: 0, invulnTimer: 0, animTime: 0,
+      afterimages: [],
+      badgeEarned: false,
+    };
+  }
+
+  function makeInitialQuests() {
+    return {
+      q1: { id: 'q1', title: 'ฝึกมือหลังเลิกเรียน', desc: 'กำจัดสไลม์หมึก 4 ตัวที่ลานโรงเรียน แล้วกลับไปรายงานรุ่นพี่เร็น', target: 4, progress: 0, accepted: false, completed: false, rewardGold: 45, rewardExp: 40 },
+      q_lib: { id: 'q_lib', title: 'ล่าวัตถุดิบในห้องสมุด', desc: 'กำจัดโกเล็มพจนานุกรมหรือภูตเทียนไข 4 ตัวในห้องสมุดต้องห้าม', target: 4, progress: 0, accepted: false, completed: false, rewardGold: 65, rewardExp: 55 },
+      q2: { id: 'q2', title: 'เปิดทางสู่ศาลเจ้า', desc: 'กำจัดแมวเงาหรือหุ่นกาชา 4 ตัวที่ถนนการค้า เพื่อช่วยคุโระเนโกะ', target: 4, progress: 0, accepted: false, completed: false, rewardGold: 75, rewardExp: 65 },
+      q3: { id: 'q3', title: 'ศึกศาลเจ้าจันทร์เพ็ญ', desc: 'ตามหายูอิและปราบราชาข้อสอบปีศาจที่ศาลเจ้าจันทร์เพ็ญ', target: 1, progress: 0, accepted: true, completed: false, rewardGold: 150, rewardExp: 120 },
+      q4: { id: 'q4', title: 'ทำลายคำสาประฆัง 17:00 น.', desc: 'ขึ้นดาดฟ้าหอนาฬิกาจันทราและปราบจอมมารระฆังกาลเวลา!', target: 1, progress: 0, accepted: false, completed: false, rewardGold: 250, rewardExp: 220 },
+    };
+  }
+
+  function makeInitialStoryFlags() {
+    return {
+      prologueDone: false,
+      shopLoreSeen: false,
+      mioLoreSeen: false,
+      libraryIntroDone: false,
+      streetIntroDone: false,
+      shrineYuiMet: false,
+      bossIntroDone: false,
+      bossHalfDialogDone: false,
+      rooftopIntroDone: false,
+      clockBossIntroDone: false,
+      clockBossHalfDone: false,
+      endingDone: false,
+    };
+  }
+
+  const state = {
+    mode: 'title',
+    zoneId: 'schoolyard',
+    player: makeInitialPlayer(),
+    quests: makeInitialQuests(),
+    storyFlags: makeInitialStoryFlags(),
+    openedChests: {},
+    bossDefeated: false,
+    clockBossDefeated: false,
+    enemies: [],
+    drops: [],       // Physical item drops on ground!
+    projectiles: [],
+    particles: [],
+    popups: [],
+    petals: [],
+    cameraX: 0,
+    shakeTime: 0,
+    shakeMag: 0,
+    hitStop: 0,
+    time: 0,
+    crtOn: true,
+    padVisible: true,
+    craftTab: 'weapon',
+    dialogueQueue: [],
+    dialogueIndex: 0,
+    dialogueShownChars: 0,
+    dialogueOnComplete: null,
+  };
+
+  for (let i = 0; i < 28; i++) {
+    state.petals.push({
+      x: Math.random() * W, y: Math.random() * H,
+      vx: -14 - Math.random() * 18, vy: 12 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2, size: Math.random() < 0.5 ? 2 : 3,
+    });
+  }
+
+  // =========================================================================
+  // 6. DERIVED STATS, CRAFT CHECKS, SAVE/LOAD, HUD
+  // =========================================================================
+  function getGear(id) { return id ? GEAR_DB[id] || null : null; }
+  function getWeapon() { return getGear(state.player.weaponId) || GEAR_DB.shinai1; }
+  function getArmor() { return getGear(state.player.armorId); }
+  function getHat() { return getGear(state.player.hatId); }
+  function getAccessory() { return getGear(state.player.accessoryId); }
+
+  function getAtk() {
+    const p = state.player;
+    return p.baseAtk + (p.level - 1) * 4 + (getWeapon().atk || 0);
+  }
+  function getDef() {
+    const p = state.player;
+    const arm = getArmor(), hat = getHat(), acc = getAccessory();
+    return p.baseDef + Math.floor((p.level - 1) * 1.6) + (arm ? arm.def : 0) + (hat ? hat.def : 0) + (acc ? acc.def : 0);
+  }
+  function getCrit() {
+    const p = state.player;
+    const w = getWeapon(), hat = getHat();
+    return (w.crit || 0.05) + (hat ? (hat.crit || 0) : 0) + (p.level - 1) * 0.015;
+  }
+  function getMaxHp() {
+    const p = state.player;
+    const arm = getArmor(), acc = getAccessory();
+    return 100 + (p.level - 1) * 20 + (arm ? (arm.maxHp || 0) : 0) + (acc ? (acc.maxHp || 0) : 0);
+  }
+  function getMaxMp() {
+    const p = state.player;
+    const hat = getHat();
+    return 50 + (p.level - 1) * 8 + (hat ? (hat.maxMp || 0) : 0);
+  }
+
+  function canCraftRecipe(recipe) {
+    const p = state.player;
+    if (p.ownedGear.includes(recipe.id)) return false;
+    for (const [matId, qty] of Object.entries(recipe.cost)) {
+      if ((p.materials[matId] || 0) < qty) return false;
+    }
+    return true;
+  }
+
+  function countCraftableRecipes() {
+    return CRAFT_RECIPES.filter(canCraftRecipe).length;
+  }
+
+  function getCurrentChapterNum() {
+    if (state.storyFlags.endingDone) return 6;
+    if (state.storyFlags.rooftopIntroDone) return 5;
+    if (state.storyFlags.shrineYuiMet) return 4;
+    if (state.storyFlags.streetIntroDone) return 3;
+    if (state.storyFlags.libraryIntroDone) return 2;
+    return 1;
+  }
+
+  let bannerTimeout = null;
+  function showChapterBanner(sub, title) {
+    ui.chapterBannerSub.textContent = sub;
+    ui.chapterBannerTitle.textContent = title;
+    ui.chapterBanner.classList.remove('hidden');
+    ui.chapterBanner.classList.remove('chapter-anim');
+    void ui.chapterBanner.offsetWidth;
+    ui.chapterBanner.classList.add('chapter-anim');
+    if (bannerTimeout) clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(() => ui.chapterBanner.classList.add('hidden'), 3500);
+  }
+
+  function saveGame() {
+    try {
+      const p = state.player;
+      const data = {
+        zoneId: state.zoneId,
+        player: {
+          x: p.x, y: p.y, level: p.level, exp: p.exp, expNext: p.expNext,
+          hp: p.hp, mp: p.mp, gold: p.gold, milk: p.milk, melonpan: p.melonpan,
+          weaponId: p.weaponId, armorId: p.armorId, hatId: p.hatId, accessoryId: p.accessoryId,
+          ownedGear: p.ownedGear, materials: p.materials, badgeEarned: p.badgeEarned,
+        },
+        quests: state.quests,
+        storyFlags: state.storyFlags,
+        openedChests: state.openedChests,
+        bossDefeated: state.bossDefeated,
+        clockBossDefeated: state.clockBossDefeated,
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function hasSave() {
+    try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; }
+  }
+
+  function loadGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      state.player = makeInitialPlayer();
+      Object.assign(state.player, data.player);
+      state.player.materials = { ...makeInitialPlayer().materials, ...(data.player.materials || {}) };
+      state.player.maxHp = getMaxHp();
+      state.player.maxMp = getMaxMp();
+      state.player.hp = Math.min(state.player.hp, state.player.maxHp);
+      state.player.mp = Math.min(state.player.mp, state.player.maxMp);
+      state.quests = { ...makeInitialQuests(), ...(data.quests || {}) };
+      state.storyFlags = { ...makeInitialStoryFlags(), ...(data.storyFlags || {}) };
+      state.openedChests = data.openedChests || {};
+      state.bossDefeated = !!data.bossDefeated;
+      state.clockBossDefeated = !!data.clockBossDefeated;
+      enterZone(data.zoneId || 'schoolyard', state.player.x, true);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function updateHud() {
+    const p = state.player;
+    p.maxHp = getMaxHp();
+    p.maxMp = getMaxMp();
+    p.hp = Math.min(p.hp, p.maxHp);
+    p.mp = Math.min(p.mp, p.maxMp);
+    ui.levelBadge.textContent = `Lv${p.level}`;
+    ui.zone.textContent = ZONES[state.zoneId].name;
+    const ch = getCurrentChapterNum();
+    ui.chapter.textContent = ch === 6 ? 'บทส่งท้าย ✓' : `บทที่ ${ch}`;
+    ui.hpBar.style.width = `${Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100))}%`;
+    ui.hpText.textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+    ui.mpBar.style.width = `${Math.max(0, Math.min(100, (p.mp / p.maxMp) * 100))}%`;
+    ui.mpText.textContent = `${Math.floor(p.mp)}/${p.maxMp}`;
+    ui.expBar.style.width = `${Math.max(0, Math.min(100, (p.exp / p.expNext) * 100))}%`;
+    ui.gold.textContent = `💰 ${p.gold}G`;
+    ui.potions.textContent = `🍓 x${p.milk} 🍈 x${p.melonpan}`;
+    ui.touchTempestBtn.classList.toggle('hidden', p.level < 3);
+
+    const craftable = countCraftableRecipes();
+    if (craftable > 0) {
+      ui.craftBadge.textContent = craftable;
+      ui.craftBadge.classList.remove('hidden');
+    } else {
+      ui.craftBadge.classList.add('hidden');
+    }
+    updateQuestBanner();
+  }
+
+  function updateQuestBanner() {
+    const q1 = state.quests.q1, qLib = state.quests.q_lib, q2 = state.quests.q2;
+    if (state.clockBossDefeated) {
+      ui.activeQuestBanner.textContent = '🏆 จบบริบูรณ์! ปราบจอมมารระฆังกาลเวลาแล้ว (เก็บวัตถุดิบคราฟชุดเทพครบเซตได้เลย!)';
+    } else if (state.bossDefeated) {
+      ui.activeQuestBanner.textContent = '⏰ บทที่ 5: ขึ้นดาดฟ้าหอนาฬิกาจันทรา (วาร์ปขวาสุดในศาลเจ้า) ปราบจอมมารระฆังกาลเวลา!';
+    } else if (!q1.accepted) {
+      ui.activeQuestBanner.textContent = '⭐ บทที่ 1: คุยกับรุ่นพี่เร็น หรือมิโอะช่างคราฟหน้าโรงเรียน (กด E)';
+    } else if (!q1.completed) {
+      ui.activeQuestBanner.textContent = `📜 เควสต์บทที่ 1: ${q1.title} (${q1.progress}/${q1.target}) · เก็บของดรอปไว้คราฟอุปกรณ์!`;
+    } else if (!state.storyFlags.libraryIntroDone) {
+      ui.activeQuestBanner.textContent = '⭐ บทที่ 1: เข้าสู่ "ห้องสมุดต้องห้าม" ทางขวาสุดของลานโรงเรียน!';
+    } else if (qLib.accepted && !qLib.completed) {
+      ui.activeQuestBanner.textContent = `📜 เควสต์บทที่ 2: ${qLib.title} (${qLib.progress}/${qLib.target}) — กลับไปคุยกับลุงบรรณารักษ์เมื่อครบ!`;
+    } else if (!state.storyFlags.streetIntroDone) {
+      ui.activeQuestBanner.textContent = '⭐ บทที่ 2: เดินผ่านห้องสมุดไปทางขวาสุดสู่ "ถนนการค้าพลบค่ำ"!';
+    } else if (q2.accepted && !q2.completed) {
+      ui.activeQuestBanner.textContent = `📜 เควสต์บทที่ 3: ${q2.title} (${q2.progress}/${q2.target}) — กลับไปคุยกับคุโระเนโกะเมื่อครบ!`;
+    } else if (!state.storyFlags.shrineYuiMet) {
+      ui.activeQuestBanner.textContent = '⭐ บทที่ 3: ขึ้นสู่ "ศาลเจ้าจันทร์เพ็ญ" ทางขวาสุดเพื่อช่วยยูอิ!';
+    } else {
+      ui.activeQuestBanner.textContent = '⚔️ บทที่ 4: ปราบ "ราชาข้อสอบปีศาจ" ด้านในศาลเจ้าจันทร์เพ็ญ!';
+    }
+  }
+
+  // =========================================================================
+  // 7. ZONE LOADING, ENEMY SPAWNING & MONSTER DROP TABLES
+  // =========================================================================
+  const DROP_TABLES = {
+    slime:     [{ mat: 'ink',     chance: 0.78, min: 1, max: 2 }],
+    book:      [{ mat: 'page',    chance: 0.75, min: 1, max: 2 }, { mat: 'ink', chance: 0.35, min: 1, max: 1 }],
+    golem:     [{ mat: 'stone',   chance: 0.85, min: 1, max: 2 }, { mat: 'page', chance: 0.35, min: 1, max: 1 }],
+    candle:    [{ mat: 'page',    chance: 0.65, min: 1, max: 1 }, { mat: 'gear', chance: 0.60, min: 1, max: 2 }],
+    cat:       [{ mat: 'fur',     chance: 0.85, min: 1, max: 2 }],
+    gacha:     [{ mat: 'gear',    chance: 0.82, min: 1, max: 2 }, { mat: 'stone', chance: 0.45, min: 1, max: 1 }],
+    boss:      [{ mat: 'crystal', chance: 1.0,  min: 2, max: 2 }, { mat: 'page', chance: 1.0, min: 2, max: 2 }],
+    clockboss: [{ mat: 'crystal', chance: 1.0,  min: 2, max: 3 }, { mat: 'gear', chance: 1.0, min: 3, max: 3 }],
+  };
+
+  function spawnMonsterDrops(enemy) {
+    const table = DROP_TABLES[enemy.type] || [];
+    const cx = enemy.x + enemy.w / 2;
+    const cy = enemy.y + enemy.h / 2;
+    for (const entry of table) {
+      if (Math.random() <= entry.chance) {
+        const qty = entry.min + Math.floor(Math.random() * (entry.max - entry.min + 1));
+        for (let i = 0; i < qty; i++) {
+          state.drops.push({
+            matId: entry.mat,
+            x: cx,
+            y: cy,
+            vx: (Math.random() - 0.5) * 115,
+            vy: -145 - Math.random() * 65,
+            life: 24,
+            bob: Math.random() * Math.PI * 2,
+          });
+        }
+      }
+    }
+  }
+
+  function createEnemy(type, x, yOverride = null) {
+    const defs = {
+      slime:     { name: 'สไลม์หมึก',          w: 30, h: 22, hp: 36,  atk: 10, exp: 16,  gold: 10,  speed: 38, fly: false },
+      book:      { name: 'สมุดข้อสอบบิน',       w: 30, h: 16, hp: 30,  atk: 12, exp: 20,  gold: 13,  speed: 52, fly: true },
+      golem:     { name: 'โกเล็มพจนานุกรม',     w: 32, h: 26, hp: 74,  atk: 17, exp: 34,  gold: 20,  speed: 32, fly: false },
+      candle:    { name: 'ภูตเทียนไข',          w: 28, h: 24, hp: 46,  atk: 15, exp: 30,  gold: 18,  speed: 48, fly: true, shooter: true },
+      cat:       { name: 'แมวเงา',              w: 30, h: 22, hp: 60,  atk: 17, exp: 32,  gold: 18,  speed: 72, fly: false },
+      gacha:     { name: 'หุ่นกาชาคลั่ง',       w: 30, h: 22, hp: 72,  atk: 19, exp: 38,  gold: 24,  speed: 30, fly: false, shooter: true },
+      boss:      { name: 'ราชาข้อสอบปีศาจ',     w: 48, h: 46, hp: 380, atk: 24, exp: 180, gold: 180, speed: 66, fly: true, isBoss: true },
+      clockboss: { name: 'จอมมารระฆังกาลเวลา',  w: 48, h: 46, hp: 560, atk: 30, exp: 300, gold: 280, speed: 78, fly: true, isBoss: true },
+    };
+    const d = defs[type];
+    const startY = yOverride !== null ? yOverride : (d.fly ? 116 : GROUND_Y - d.h);
+    return {
+      id: Math.random().toString(36).slice(2),
+      type, name: d.name, x, y: startY, baseY: startY, homeX: x,
+      vx: 0, vy: 0, w: d.w, h: d.h, hp: d.hp, maxHp: d.hp,
+      atk: d.atk, exp: d.exp, gold: d.gold, speed: d.speed,
+      fly: !!d.fly, shooter: !!d.shooter, isBoss: !!d.isBoss,
+      facing: -1, anim: Math.random() * 6, aiTimer: 1 + Math.random() * 1.4,
+      hurtTimer: 0, bossPhase: 'idle', bossTelegraph: 0,
+      bossTargetX: 430, bossTargetY: 110, enraged: false, active: !d.isBoss,
+    };
+  }
+
+  function enterZone(zoneId, spawnX = 82, skipCutscenes = false) {
+    state.zoneId = zoneId;
+    const z = ZONES[zoneId];
+    state.player.x = spawnX;
+    state.player.y = GROUND_Y - state.player.h;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.projectiles = [];
+    state.particles = [];
+    state.drops = [];
+    state.enemies = z.spawns.map(s => createEnemy(s.type, s.x, s.y ?? null));
+    if (z.bossType === 'boss' && !state.bossDefeated) {
+      state.enemies.push(createEnemy('boss', 595, 86));
+    }
+    if (z.bossType === 'clockboss' && !state.clockBossDefeated) {
+      state.enemies.push(createEnemy('clockboss', 960, 82));
+    }
+    state.cameraX = Math.max(0, Math.min(z.width - W, state.player.x - W * 0.38));
+    audio.setOverrideTrack(null, false);
+    audio.setZone(zoneId);
+    addPopup(state.player.x + 11, state.player.y - 14, z.name, '#fde047');
+    updateHud();
+
+    if (!skipCutscenes && state.mode === 'playing') {
+      if (zoneId === 'library' && !state.storyFlags.libraryIntroDone) {
+        triggerLibraryCutscene();
+      } else if (zoneId === 'street' && !state.storyFlags.streetIntroDone) {
+        triggerStreetStoryCutscene();
+      } else if (zoneId === 'shrine' && !state.storyFlags.shrineYuiMet) {
+        triggerShrineYuiCutscene();
+      } else if (zoneId === 'rooftop' && !state.storyFlags.rooftopIntroDone) {
+        triggerRooftopCutscene();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. STORY CUTSCENES (6 CHAPTERS!)
+  // =========================================================================
+  function triggerPrologueCutscene() {
+    audio.sfx('bell');
+    showChapterBanner('CHAPTER 1', 'เสียงระฆังหลังเลิกเรียน');
+    startDialogue([
+      { portrait: 'narrator', speaker: 'บทนำ · 17:00 น.', text: 'เสียงออดเลิกเรียนเพิ่งดังจบไป... แต่ทันใดนั้น ระฆังโบราณบนหอนาฬิกาโรงเรียนกลับดังก้องขึ้นมาเอง!' },
+      { portrait: 'narrator', speaker: 'บทนำ · คำสาปยามเย็น', text: 'หมอกสีม่วงพวยพุ่งออกจากโรงเรียน ทำให้นักเรียนทุกคนหลับใหล เหลือเพียงมีนาที่พกเข็มกลัดซากุระของคุณยายไว้กับตัว!' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'เอ๊ะ!? ทุกคนหลับไปหมดเลย... แล้วภูตเงาที่โผล่ออกมายังดรอปวัตถุดิบประหลาดๆ ด้วย!' },
+      { portrait: 'mio', speaker: 'มิโอะ (ชมรมหัตถกรรม)', text: 'รุ่นพี่มีนา! ถ้าเก็บไอเทมดรอปจากมอนสเตอร์ได้ เอามาให้หนู "คราฟอาวุธ เกราะ และหมวก" ได้ตลอดเลยนะ กดปุ่ม [⚒️ คราฟของ] ข้างบนก็ได้!' },
+    ], () => {
+      state.storyFlags.prologueDone = true;
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerLibraryCutscene() {
+    showChapterBanner('CHAPTER 2', 'ห้องสมุดต้องห้ามยามค่ำ');
+    startDialogue([
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'ว้าว... ทางลัดไปถนนการค้าต้องเดินทะลุห้องสมุดโบราณ! ทำไมพจนานุกรมถึงขยับได้กับมีเทียนลอยเต็มไปหมดเลยเนี่ย!?' },
+      { portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: 'ระวังด้วยนะหนู! โกเล็มพจนานุกรมแข็งมาก แต่ถ้าปราบมันจะได้ "ศิลาอักษร" กับ "เฟืองปริศนา" เอาไปคราฟดาบกับเกราะสุดแกร่งได้นะ!' },
+    ], () => {
+      state.storyFlags.libraryIntroDone = true;
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerStreetStoryCutscene() {
+    showChapterBanner('CHAPTER 3', 'รอยกลีบซากุระในย่านการค้า');
+    startDialogue([
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'ออกมาถึงถนนการค้าแล้ว! บนพื้นมีกลีบซากุระเรืองแสงที่ยูอิโปรยทิ้งไว้เป็นทางนำอยู่จริงๆ ด้วย!' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'ข้างหน้ามีแมวกวักกำลังกวักมือเรียกอยู่ด้วย รีบเข้าไปคุยดูดีกว่า!' },
+    ], () => {
+      state.storyFlags.streetIntroDone = true;
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerShrineYuiCutscene() {
+    showChapterBanner('CHAPTER 4', 'ศาลเจ้าจันทร์เพ็ญและราชาข้อสอบ');
+    startDialogue([
+      { portrait: 'yui', speaker: 'ยูอิ (เพื่อนร่วมห้อง & มิโกะ)', text: 'มีนา!! เธอฝ่าห้องสมุดกับถนนการค้ามาจนถึงศาลเจ้าจนได้!' },
+      { portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'ราชาข้อสอบปีศาจกำลังดูดกลืนความกังวลของนักเรียนอยู่ที่ลานด้านใน... แต่มันเหมือนมีพลังบางอย่างจาก "หอนาฬิกาโรงเรียน" คอยบงการอยู่เบื้องหลังด้วย!' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'งั้นเรามาจัดการราชาข้อสอบปีศาจตรงนี้ก่อน แล้วค่อยตามรอยไปถึงหอนาฬิกากันเลย!' },
+    ], () => {
+      state.storyFlags.shrineYuiMet = true;
+      state.player.melonpan += 1;
+      state.player.hp = state.player.maxHp;
+      state.player.mp = state.player.maxMp;
+      audio.sfx('heal');
+      addPopup(state.player.x + 11, state.player.y - 16, 'ได้รับ 🍈 x1 & ฟื้นพลังเต็ม!', '#4ade80');
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerBossIntroCutscene(boss) {
+    state.storyFlags.bossIntroDone = true;
+    showChapterBanner('BOSS BATTLE 1', 'ราชาข้อสอบปีศาจ');
+    audio.sfx('bell');
+    startDialogue([
+      { portrait: 'boss', speaker: 'ราชาข้อสอบปีศาจ', text: 'หึ... เด็กนักเรียนหญิงตัวแค่นี้กล้าบุกมาถึงศาลเจ้าจันทร์เพ็ญเชียวหรือ! เจ้าไม่กลัวคะแนนศูนย์บ้างหรือไง!?' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'อุปกรณ์ที่เราคราฟมากับมือพร้อมเต็มร้อยแล้ว! ฉันจะไม่ยอมให้ความกลัวมาหยุดพวกเราหรอก!' },
+    ], () => {
+      boss.active = true;
+      triggerShake(4, 0.25);
+    });
+  }
+
+  function triggerAfterBoss1Cutscene() {
+    state.quests.q4.accepted = true;
+    audio.sfx('bell');
+    startDialogue([
+      { portrait: 'boss', speaker: 'ราชาข้อสอบปีศาจ', text: 'อ๊ากก... แสงซากุระนี่มัน... แต่จงระวังไว้... "จอมมารระฆังกาลเวลา" บนดาดฟ้าหอนาฬิกาโรงเรียนยังหยุดเวลา 17:00 น. เอาไว้อยู่!' },
+      { portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'มีนา! ได้ "แก่นซากุระจันทรา" จากบอสด้วย! เอาไปกด [⚒️ คราฟของ] สร้างดาบ เกราะ และมงกุฎระดับตำนานก่อนนะ แล้วเข้าประตูวาร์ปทางขวาสุดขึ้นสู่ดาดฟ้าหอนาฬิกาได้เลย!' },
+    ], () => {
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerRooftopCutscene() {
+    showChapterBanner('CHAPTER 5', 'ดาดฟ้าหอนาฬิกาจันทรา');
+    audio.sfx('bell');
+    startDialogue([
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'นี่คือยอดดาดฟ้าหอนาฬิกาของโรงเรียน! ฟันเฟืองยักษ์หยุดหมุนอยู่ที่เวลา 17:00 น. พอดีเลย!' },
+      { portrait: 'clockboss', speaker: 'เสียงก้องจากหอนาฬิกา', text: 'ยินดีต้อนรับสู่จุดสิ้นสุดของเวลาหลังเลิกเรียน... หากเจ้าอยากให้พรุ่งนี้มาถึง จงข้ามศพข้าไปให้ได้!' },
+    ], () => {
+      state.storyFlags.rooftopIntroDone = true;
+      saveGame();
+      updateHud();
+    });
+  }
+
+  function triggerClockBossIntroCutscene(boss) {
+    state.storyFlags.clockBossIntroDone = true;
+    showChapterBanner('TRUE FINAL BOSS', 'จอมมารระฆังกาลเวลา');
+    audio.sfx('bell');
+    startDialogue([
+      { portrait: 'clockboss', speaker: 'จอมมารระฆังกาลเวลา', text: 'ข้าเกิดจากคำอธิษฐานของนักเรียนที่ไม่อยากให้เวลาหลังเลิกเรียนจบลง! อยู่ในยามเย็นนิรันดร์นี้ไปกับข้าเถอะ!' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'เวลาหลังเลิกเรียนมันสนุกก็จริง... แต่ถ้าไม่มีวันพรุ่งนี้ พวกเราก็จะไม่ได้เติบโตและสร้างความทรงจำใหม่ๆ ด้วยกันนะ! ลุยเลย!' },
+    ], () => {
+      boss.active = true;
+      triggerShake(5, 0.3);
+    });
+  }
+
+  function triggerTrueEndingCutscene() {
+    state.storyFlags.endingDone = true;
+    showChapterBanner('TRUE EPILOGUE', 'กาลเวลาที่เดินต่อและวันพรุ่งนี้');
+    audio.sfx('victory');
+    startDialogue([
+      { portrait: 'clockboss', speaker: 'จอมมารระฆังกาลเวลา', text: 'งั้นหรือ... การก้าวไปสู่วันพรุ่งนี้มีความหมายมากขนาดนั้นเลยสินะ... ขอให้เข็มนาฬิกาของพวกเจ้าเดินต่อไปอย่างงดงาม...' },
+      { portrait: 'narrator', speaker: 'บทส่งท้าย', text: 'ฟันเฟืองหอนาฬิกาเริ่มหมุนอีกครั้ง! เสียงระฆังใสกังวานดังขึ้น หมอกคำสาปสลายกลายเป็นพายุกลีบซากุระสีชมพูทั่วท้องฟ้า!' },
+      { portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'มีนา!! ทำสำเร็จแล้ว! นาฬิกากลับมาเดินแล้ว เพื่อนๆ ทุกคนตื่นขึ้นมาหมดเลย!' },
+      { portrait: 'mio', speaker: 'มิโอะ & รุ่นพี่เร็น', text: 'สุดยอดไปเลยรุ่นพี่มีนา! ทั้งฝีมือดาบและชุดที่คราฟมาเท่สุดๆ ไปเลย!' },
+      { portrait: 'mina', speaker: 'น้องมีนา', text: 'ขอบคุณทุกคนมากเลยนะ! ป่ะ ลงไปซื้อขนมปังเมลอนร้านป้าสมศรีแล้วตั้งวงติวหนังสือรับวันพรุ่งนี้กันเถอะ!' },
+    ], () => {
+      saveGame();
+      updateHud();
+      openModal('🏆 จบบริบูรณ์! Sakura Chronicle — True Ending', `
+        <div class="text-center space-y-3 py-2">
+          <div class="text-3xl">🌸 👑 ⏰</div>
+          <p class="text-[#fde047] font-bold text-base">คุณพิชิตครบทั้ง 5 ด่าน และปราบจอมมารระฆังกาลเวลาแล้ว!</p>
+          <p class="text-xs text-[#e2e8f0] leading-relaxed">
+            ได้รับ <b>เข็มกลัดผู้พิทักษ์ซากุระ</b> + <b>แก่นซากุระจันทรา</b> สำหรับคราฟอุปกรณ์ระดับตำนานให้ครบทุกชิ้น!
+          </p>
+          <div class="p-2.5 rounded-lg bg-white/5 border border-white/10 text-xs text-[#cbd5e1] space-y-1">
+            <div>เลเวล: <b class="text-[#fde047]">Lv.${state.player.level}</b> · อาวุธ: <b>${getWeapon().name}</b></div>
+            <div>เกราะ: <b>${getArmor() ? getArmor().name : '-'}</b> · หมวก: <b>${getHat() ? getHat().name : '-'}</b></div>
+          </div>
+          <div class="flex flex-wrap justify-center gap-2 pt-1">
+            <button id="btnKeepExploring" class="px-4 py-2 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white font-bold text-xs cursor-pointer">เดินฟาร์มของ & คราฟต่อ</button>
+            <button id="btnRematchClock" class="px-4 py-2 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] text-white font-bold text-xs cursor-pointer">ท้าสู้จอมมารอีกรอบ!</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('btnKeepExploring').addEventListener('click', closeModal);
+      document.getElementById('btnRematchClock').addEventListener('click', () => {
+        closeModal();
+        state.clockBossDefeated = false;
+        state.storyFlags.clockBossHalfDone = false;
+        const b = createEnemy('clockboss', 960, 82);
+        b.active = true;
+        state.enemies.push(b);
+      });
+    });
+  }
+
+  // =========================================================================
+  // 9. PARTICLES, POPUPS, LEVEL UP, HEALING
+  // =========================================================================
+  function addPopup(x, y, text, color = '#ffffff') {
+    state.popups.push({ x, y, text, color, life: 1.05, maxLife: 1.05, vy: -28 });
+  }
+
+  function spawnParticles(x, y, color, count = 8, speed = 85) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      state.particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 22,
+        color, size: Math.random() < 0.5 ? 2 : 3, life: 0.25 + Math.random() * 0.3, maxLife: 0.55,
+      });
+    }
+  }
+
+  function triggerShake(mag = 3, dur = 0.14) {
+    state.shakeMag = Math.max(state.shakeMag, mag);
+    state.shakeTime = Math.max(state.shakeTime, dur);
+  }
+
+  function gainExp(amount) {
+    const p = state.player;
+    p.exp += amount;
+    while (p.exp >= p.expNext) {
+      p.exp -= p.expNext;
+      p.level++;
+      p.expNext = Math.round(p.expNext * 1.45);
+      p.maxHp = getMaxHp();
+      p.maxMp = getMaxMp();
+      p.hp = p.maxHp;
+      p.mp = p.maxMp;
+      audio.sfx('levelup');
+      spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde047', 24, 120);
+      spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#fda4af', 16, 95);
+      addPopup(p.x + p.w / 2, p.y - 18, `LEVEL UP! Lv.${p.level}`, '#fde047');
+      if (p.level === 3) addPopup(p.x + p.w / 2, p.y - 32, 'ปลดล็อก พายุซากุระ [U/C]!', '#f472b6');
+    }
+    updateHud();
+  }
+
+  function useHealItem() {
+    const p = state.player;
+    if (p.hp >= p.maxHp && p.mp >= p.maxMp) {
+      addPopup(p.x + p.w / 2, p.y - 10, 'พลังเต็มอยู่แล้ว!', '#94a3b8');
+      return;
+    }
+    if (p.milk > 0) {
+      p.milk--;
+      const heal = Math.min(p.maxHp - p.hp, 55);
+      p.hp = Math.min(p.maxHp, p.hp + 55);
+      audio.sfx('heal');
+      spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#4ade80', 14, 75);
+      addPopup(p.x + p.w / 2, p.y - 12, `+${Math.round(heal)} HP 🍓`, '#4ade80');
+      updateHud();
+    } else if (p.melonpan > 0) {
+      p.melonpan--;
+      p.hp = p.maxHp;
+      p.mp = Math.min(p.maxMp, p.mp + 35);
+      audio.sfx('heal');
+      spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde047', 18, 90);
+      addPopup(p.x + p.w / 2, p.y - 12, 'HP เต็ม +35 MP 🍈', '#4ade80');
+      updateHud();
+    } else {
+      addPopup(p.x + p.w / 2, p.y - 10, 'ไม่มีไอเทมฟื้นพลัง!', '#f87171');
+    }
+  }
+
+  function equipGear(gearId) {
+    const g = GEAR_DB[gearId];
+    if (!g || !state.player.ownedGear.includes(gearId)) return;
+    const p = state.player;
+    const oldMaxHp = getMaxHp();
+    const oldMaxMp = getMaxMp();
+    if (g.slot === 'weapon') p.weaponId = gearId;
+    else if (g.slot === 'armor') p.armorId = gearId;
+    else if (g.slot === 'hat') p.hatId = gearId;
+    else if (g.slot === 'accessory') p.accessoryId = gearId;
+    const hpDiff = getMaxHp() - oldMaxHp;
+    const mpDiff = getMaxMp() - oldMaxMp;
+    if (hpDiff > 0) p.hp += hpDiff;
+    if (mpDiff > 0) p.mp += mpDiff;
+    updateHud();
+  }
+
+  // =========================================================================
+  // 10. DIALOGUE & MODALS (CRAFTING WORKSHOP, BAG, SHOP, STORY, QUESTS)
+  // =========================================================================
+  function startDialogue(lines, onComplete = null) {
+    state.mode = 'dialogue';
+    state.dialogueQueue = lines;
+    state.dialogueIndex = 0;
+    state.dialogueShownChars = 0;
+    state.dialogueOnComplete = onComplete;
+    ui.dialogueOverlay.classList.remove('hidden');
+    if (lines[0]) audio.voice(lines[0].portrait);
+    renderDialogueStep();
+  }
+
+  function renderDialogueStep() {
+    const cur = state.dialogueQueue[state.dialogueIndex];
+    if (!cur) return;
+    ui.dlgSpeaker.textContent = cur.speaker;
+    ui.dlgCounter.textContent = `${state.dialogueIndex + 1}/${state.dialogueQueue.length}`;
+    ui.dlgText.textContent = cur.text.slice(0, Math.floor(state.dialogueShownChars));
+    renderDialoguePortrait(cur.portrait || 'narrator');
+  }
+
+  function finishDialogue() {
+    ui.dialogueOverlay.classList.add('hidden');
+    state.mode = 'playing';
+    const cb = state.dialogueOnComplete;
+    state.dialogueOnComplete = null;
+    if (cb) cb();
+  }
+
+  function advanceDialogue() {
+    const cur = state.dialogueQueue[state.dialogueIndex];
+    if (!cur) return;
+    if (state.dialogueShownChars < cur.text.length) {
+      state.dialogueShownChars = cur.text.length;
+      renderDialogueStep();
+      return;
+    }
+    state.dialogueIndex++;
+    if (state.dialogueIndex >= state.dialogueQueue.length) finishDialogue();
+    else {
+      state.dialogueShownChars = 0;
+      const nextLine = state.dialogueQueue[state.dialogueIndex];
+      audio.voice(nextLine ? nextLine.portrait : 'mina');
+      renderDialogueStep();
+    }
+  }
+
+  let modalPrevMode = 'playing';
+  let jukeboxVizId = null;
+
+  function openModal(title, html, dismissible = true) {
+    if (state.mode !== 'modal') modalPrevMode = state.mode;
+    state.mode = dismissible ? 'modal' : 'gameover';
+    ui.modalTitle.textContent = title;
+    ui.modalBody.innerHTML = html;
+    ui.modalCloseBtn.classList.toggle('hidden', !dismissible);
+    ui.modalOverlay.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    if (state.mode === 'modal') {
+      ui.modalOverlay.classList.add('hidden');
+      if (jukeboxVizId) { cancelAnimationFrame(jukeboxVizId); jukeboxVizId = null; }
+      const activeBoss = state.enemies.find(e => e.isBoss && e.active);
+      audio.setOverrideTrack(activeBoss ? 'boss' : null, activeBoss ? activeBoss.enraged : false);
+      state.mode = modalPrevMode === 'title' ? 'title' : 'playing';
+      if (state.mode === 'title') audio.startBgm();
+    }
+  }
+
+  // SOUND STUDIO & 16-BIT JUKEBOX MODAL
+  function openSoundStudioModal() {
+    audio.init();
+    const curTrack = audio.getActiveTrackKey();
+    const trackBtns = Object.values(BGM_TRACKS).map(tr => {
+      const playing = tr.id === curTrack;
+      return `
+        <button data-jtrack="${tr.id}" class="w-full text-left px-2.5 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 cursor-pointer ${
+          playing ? 'bg-[#e11d48]/25 border-[#fda4af] text-white font-bold' : 'bg-white/5 border-white/10 text-[#e2e8f0] hover:bg-white/10'
+        }">
+          <span class="truncate">${playing ? '▶ ' : '♪ '}${tr.title} <span class="text-white/55 font-normal">— ${tr.jp}</span></span>
+          <span class="shrink-0 text-[#fde047]">${playing ? 'กำลังเล่น' : 'ฟัง'}</span>
+        </button>
+      `;
+    }).join('');
+
+    const sfxList = [
+      { id: 'slash1', label: '⚔️ ฟัน 1' },
+      { id: 'slash3', label: '🌟 คอมโบ 3' },
+      { id: 'crit', label: '💥 คริติคอล' },
+      { id: 'skill', label: '🌸 เวทซากุระ' },
+      { id: 'tempest', label: '🌪️ พายุซากุระ' },
+      { id: 'djump', label: '⬆ โดด 2 ชั้น' },
+      { id: 'dash', label: '💨 แดชหลบ' },
+      { id: 'loot', label: '💎 เก็บดรอป' },
+      { id: 'craft', label: '⚒️ ตีคราฟของ' },
+      { id: 'levelup', label: '⭐ อัปเลเวล' },
+      { id: 'bell', label: '🔔 ระฆัง 17:00' },
+      { id: 'victory', label: '🏆 ชัยชนะ' },
+    ];
+    const sfxBtns = sfxList.map(s =>
+      `<button data-jsfx="${s.id}" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium cursor-pointer">${s.label}</button>`
+    ).join('');
+
+    const barsHtml = Array.from({ length: 16 }, () =>
+      `<div class="jb-bar flex-1 bg-gradient-to-t from-[#e11d48] via-[#f472b6] to-[#fde047] rounded-t-sm transition-all duration-75" style="height:12%"></div>`
+    ).join('');
+
+    openModal('🎵 สตูดิโอเสียง 16-Bit & ตู้เพลง (Sound Test)', `
+      <div class="space-y-3">
+        <!-- Live 16-bar Retro Spectrum Visualizer -->
+        <div class="p-2.5 rounded-lg bg-black/40 border border-white/15">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-[#fde047] font-bold">5-Channel Chiptune Synth (Lead · Arp · Bass · Drums · SFX)</span>
+            <span class="text-white/60">${audio.enabled ? 'ON' : 'MUTED'}</span>
+          </div>
+          <div id="jbViz" class="h-10 flex items-end gap-1">${barsHtml}</div>
+        </div>
+
+        <!-- Volume Mixers -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-2.5 rounded-lg bg-white/5 border border-white/10 text-xs">
+          <label class="space-y-1">
+            <div class="flex justify-between"><span>🎶 ระดับเสียงเพลง (BGM)</span><b id="bgmVolTxt">${Math.round(audio.bgmVolume * 100)}%</b></div>
+            <input id="bgmSlider" type="range" min="0" max="100" value="${Math.round(audio.bgmVolume * 100)}" class="w-full accent-[#f43f5e] cursor-pointer" />
+          </label>
+          <label class="space-y-1">
+            <div class="flex justify-between"><span>⚡ ระดับเสียงเอฟเฟกต์ (SFX)</span><b id="sfxVolTxt">${Math.round(audio.sfxVolume * 100)}%</b></div>
+            <input id="sfxSlider" type="range" min="0" max="100" value="${Math.round(audio.sfxVolume * 100)}" class="w-full accent-[#38bdf8] cursor-pointer" />
+          </label>
+        </div>
+
+        <!-- 7 Original BGM Tracks -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-[#fde047]">เพลงประกอบต้นฉบับ (7 ธีม)</div>
+          <div class="space-y-1">${trackBtns}</div>
+        </div>
+
+        <!-- SFX Board -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-[#fde047]">ทดสอบเสียงเอฟเฟกต์ & เสียงพากย์ตัวละคร</div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">${sfxBtns}</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button data-jvoice="mina" class="px-2 py-1 rounded bg-[#f43f5e]/25 border border-[#fda4af]/40 text-xs cursor-pointer">🗣️ เสียงมีนา</button>
+            <button data-jvoice="luckycat" class="px-2 py-1 rounded bg-[#f59e0b]/25 border border-[#fcd34d]/40 text-xs cursor-pointer">🐱 เสียงแมวกวัก</button>
+            <button data-jvoice="yui" class="px-2 py-1 rounded bg-[#38bdf8]/25 border border-[#7dd3fc]/40 text-xs cursor-pointer">⛩️ เสียงยูอิ</button>
+            <button data-jvoice="boss" class="px-2 py-1 rounded bg-[#a855f7]/25 border border-[#c4b5fd]/40 text-xs cursor-pointer">☠️ เสียงบอส</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const bgmSlider = document.getElementById('bgmSlider');
+    const sfxSlider = document.getElementById('sfxSlider');
+    if (bgmSlider) bgmSlider.addEventListener('input', () => {
+      const v = Number(bgmSlider.value) / 100;
+      audio.setBgmVolume(v);
+      document.getElementById('bgmVolTxt').textContent = `${bgmSlider.value}%`;
+    });
+    if (sfxSlider) sfxSlider.addEventListener('input', () => {
+      const v = Number(sfxSlider.value) / 100;
+      audio.setSfxVolume(v);
+      document.getElementById('sfxVolTxt').textContent = `${sfxSlider.value}%`;
+    });
+    ui.modalBody.querySelectorAll('[data-jtrack]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!audio.enabled) audio.toggle();
+        audio.init();
+        audio.setOverrideTrack(btn.getAttribute('data-jtrack'), false);
+        audio.startBgm();
+        openSoundStudioModal();
+      });
+    });
+    ui.modalBody.querySelectorAll('[data-jsfx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        audio.init();
+        audio.sfx(btn.getAttribute('data-jsfx'));
+      });
+    });
+    ui.modalBody.querySelectorAll('[data-jvoice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        audio.init();
+        audio.voice(btn.getAttribute('data-jvoice'));
+      });
+    });
+
+    // Live visualizer loop
+    const bars = Array.from(document.querySelectorAll('#jbViz .jb-bar'));
+    if (jukeboxVizId) cancelAnimationFrame(jukeboxVizId);
+    const drawViz = () => {
+      if (state.mode !== 'modal' || !document.getElementById('jbViz')) return;
+      if (audio.analyser && audio.freqData && audio.enabled && audio.ctx && audio.ctx.state === 'running') {
+        audio.analyser.getByteFrequencyData(audio.freqData);
+        bars.forEach((bar, i) => {
+          const val = audio.freqData[i] || 0;
+          bar.style.height = `${Math.max(10, Math.min(100, Math.round((val / 210) * 100)))}%`;
+        });
+      } else {
+        bars.forEach(bar => { bar.style.height = '10%'; });
+      }
+      jukeboxVizId = requestAnimationFrame(drawViz);
+    };
+    jukeboxVizId = requestAnimationFrame(drawViz);
+  }
+
+  // CRAFTING WORKSHOP MODAL
+  function openCraftModal(tab = state.craftTab) {
+    state.craftTab = tab;
+    const p = state.player;
+    const tabs = [
+      { id: 'weapon', label: '🗡️ อาวุธ' },
+      { id: 'armor',  label: '🛡️ เกราะ' },
+      { id: 'hat',    label: '🎩 หมวก' },
+    ];
+    const matSummary = Object.values(MATERIALS).map(m => {
+      const cnt = p.materials[m.id] || 0;
+      return `<span class="px-2 py-0.5 rounded bg-black/35 border border-white/10 text-xs ${cnt > 0 ? 'text-white' : 'text-white/40'}">${m.icon} ${m.name} <b>x${cnt}</b></span>`;
+    }).join('');
+
+    const tabBar = tabs.map(t => {
+      const active = t.id === tab;
+      const readyCount = CRAFT_RECIPES.filter(r => r.cat === t.id && canCraftRecipe(r)).length;
+      return `<button data-ctab="${t.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${
+        active ? 'bg-[#e11d48] text-white border-[#fda4af]' : 'bg-white/10 text-white/80 border-white/15 hover:bg-white/15'
+      }">${t.label}${readyCount > 0 ? ` <span class="ml-1 px-1 rounded bg-[#fde047] text-[#181026]">${readyCount}</span>` : ''}</button>`;
+    }).join('');
+
+    const recipes = CRAFT_RECIPES.filter(r => r.cat === tab).map(r => {
+      const gear = GEAR_DB[r.id];
+      const owned = p.ownedGear.includes(r.id);
+      const equipped = p.weaponId === r.id || p.armorId === r.id || p.hatId === r.id;
+      const ready = canCraftRecipe(r);
+      const costBadges = Object.entries(r.cost).map(([mid, need]) => {
+        const have = p.materials[mid] || 0;
+        const ok = have >= need;
+        const m = MATERIALS[mid];
+        return `<span class="px-1.5 py-0.5 rounded text-xs ${ok ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/40' : 'bg-rose-950/60 text-rose-300 border border-rose-500/30'}">${m.icon} ${m.name} ${have}/${need}</span>`;
+      }).join('');
+
+      let btnHtml = '';
+      if (equipped) {
+        btnHtml = `<span class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-900/70 text-emerald-300 border border-emerald-500/40">สวมใส่อยู่ ✓</span>`;
+      } else if (owned) {
+        btnHtml = `<button data-equip="${r.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#2563eb] hover:bg-[#1d4ed8] text-white border border-[#93c5fd] cursor-pointer">สวมใส่</button>`;
+      } else {
+        btnHtml = `<button data-craft="${r.id}" ${!ready ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+          ready ? 'bg-[#d97706] hover:bg-[#b45309] text-white border border-[#fcd34d]' : 'bg-white/10 text-white/40 cursor-not-allowed'
+        }">⚒️ คราฟเลย!</button>`;
+      }
+
+      return `
+        <div class="p-2.5 rounded-lg bg-white/5 border ${ready && !owned ? 'border-[#fcd34d]/60' : 'border-white/10'} space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-[#fff1f2]">${gear.icon} ${gear.name}</div>
+              <div class="text-xs text-[#cbd5e1]">${r.desc}</div>
+            </div>
+            <div class="shrink-0">${btnHtml}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${costBadges}</div>
+        </div>
+      `;
+    }).join('');
+
+    openModal('⚒️ โต๊ะคราฟอุปกรณ์ — ชมรมหัตถกรรมของมิโอะ', `
+      <div class="space-y-2.5">
+        <div class="p-2 rounded-lg bg-black/25 border border-white/10">
+          <div class="text-xs font-bold text-[#fde047] mb-1.5">วัตถุดิบที่มีในกระเป๋า (ดรอปจากมอนสเตอร์):</div>
+          <div class="flex flex-wrap gap-1.5">${matSummary}</div>
+        </div>
+        <div class="flex items-center gap-2">${tabBar}</div>
+        <div class="space-y-2">${recipes}</div>
+      </div>
+    `);
+
+    ui.modalBody.querySelectorAll('[data-ctab]').forEach(btn => {
+      btn.addEventListener('click', () => openCraftModal(btn.getAttribute('data-ctab')));
+    });
+    ui.modalBody.querySelectorAll('[data-equip]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        equipGear(btn.getAttribute('data-equip'));
+        audio.sfx('coin');
+        openCraftModal(tab);
+      });
+    });
+    ui.modalBody.querySelectorAll('[data-craft]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rid = btn.getAttribute('data-craft');
+        const rec = CRAFT_RECIPES.find(x => x.id === rid);
+        if (!rec || !canCraftRecipe(rec)) return;
+        for (const [mid, qty] of Object.entries(rec.cost)) {
+          p.materials[mid] -= qty;
+        }
+        p.ownedGear.push(rid);
+        equipGear(rid);
+        audio.sfx('craft');
+        spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde047', 20, 110);
+        addPopup(p.x + p.w / 2, p.y - 16, `คราฟ ${GEAR_DB[rid].name} สำเร็จ!`, '#fde047');
+        saveGame();
+        openCraftModal(tab);
+      });
+    });
+  }
+
+  function openStoryModal() {
+    const html = STORY_CHAPTERS.map(ch => {
+      const unlocked = !!state.storyFlags[ch.flag];
+      return `
+        <div class="p-3 rounded-lg border ${unlocked ? 'bg-white/5 border-[#fda4af]/40' : 'bg-black/25 border-white/10 opacity-60'}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold ${unlocked ? 'text-[#fde047]' : 'text-white/50'}">${unlocked ? '🌸' : '🔒'} ${ch.title}</div>
+            <span class="text-xs ${unlocked ? 'text-emerald-400' : 'text-white/40'}">${unlocked ? 'ปลดล็อกแล้ว' : 'ยังไม่ถึง'}</span>
+          </div>
+          <p class="text-xs text-[#e2e8f0] mt-1.5 leading-relaxed">${unlocked ? ch.summary : 'ดำเนินเนื้อเรื่องต่อไปเพื่อเปิดเผยเหตุการณ์ในบทนี้...'}</p>
+        </div>
+      `;
+    }).join('');
+    openModal('📖 บันทึกเนื้อเรื่อง — 6 บทเต็ม', html);
+  }
+
+  function openShopModal() {
+    const p = state.player;
+    const rows = SHOP_ITEMS.map(item => {
+      const owned = item.type === 'gear' && p.ownedGear.includes(item.id);
+      const canBuy = !owned && p.gold >= item.price;
+      const btnLabel = owned ? 'มีแล้ว ✓' : `ซื้อ ${item.price}G`;
+      return `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white/5 border border-white/10">
+          <div class="min-w-0">
+            <div class="font-bold text-[#fff1f2]">${item.icon} ${item.name}</div>
+            <div class="text-xs text-[#cbd5e1]">${item.desc}</div>
+          </div>
+          <button data-buy="${item.id}" ${!canBuy ? 'disabled' : ''} class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+            owned ? 'bg-emerald-900/60 text-emerald-300 border border-emerald-500/40'
+            : canBuy ? 'bg-[#e11d48] hover:bg-[#be123c] text-white border border-[#fda4af]'
+            : 'bg-white/10 text-white/40 cursor-not-allowed'
+          }">${btnLabel}</button>
+        </div>
+      `;
+    }).join('');
+    openModal(`🏪 ร้านสหกรณ์ป้าสมศรี (มีเงิน 💰 ${p.gold}G)`, rows);
+    ui.modalBody.querySelectorAll('[data-buy]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-buy');
+        const item = SHOP_ITEMS.find(x => x.id === id);
+        if (!item || p.gold < item.price) return;
+        if (item.type === 'gear' && p.ownedGear.includes(id)) return;
+        p.gold -= item.price;
+        if (item.id === 'milk') p.milk++;
+        else if (item.id === 'melonpan') p.melonpan++;
+        else if (item.type === 'gear') {
+          p.ownedGear.push(item.id);
+          equipGear(item.id);
+        }
+        audio.sfx('coin');
+        updateHud();
+        openShopModal();
+      });
+    });
+  }
+
+  function openBagModal() {
+    const p = state.player;
+    const matGrid = Object.values(MATERIALS).map(m => `
+      <div class="flex items-center justify-between px-2 py-1 rounded bg-black/30 border border-white/10 text-xs">
+        <span>${m.icon} ${m.name}</span>
+        <b class="text-[#fde047]">x${p.materials[m.id] || 0}</b>
+      </div>
+    `).join('');
+
+    const ownedList = p.ownedGear.map(gid => {
+      const g = GEAR_DB[gid];
+      if (!g) return '';
+      const isEq = p.weaponId === gid || p.armorId === gid || p.hatId === gid || p.accessoryId === gid;
+      return `
+        <button data-eq="${gid}" class="px-2 py-1 rounded text-xs border cursor-pointer ${
+          isEq ? 'bg-emerald-900/70 border-emerald-400 text-emerald-200 font-bold' : 'bg-white/5 border-white/15 text-white/80 hover:bg-white/15'
+        }">${g.icon} ${g.name}${isEq ? ' ✓' : ''}</button>
+      `;
+    }).join('');
+
+    openModal('🎒 กระเป๋า · อุปกรณ์สวมใส่ & วัตถุดิบ', `
+      <div class="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-white/5 border border-white/10 text-xs">
+        <div>เลเวล: <b class="text-[#fde047]">Lv.${p.level}</b> (${p.exp}/${p.expNext})</div>
+        <div>เงิน: <b class="text-[#f59e0b]">${p.gold}G</b></div>
+        <div>โจมตี (ATK): <b class="text-[#fda4af]">${getAtk()}</b></div>
+        <div>ป้องกัน (DEF): <b class="text-[#93c5fd]">${getDef()}</b></div>
+        <div>คริติคอล: <b class="text-[#fde047]">${Math.round(getCrit() * 100)}%</b></div>
+        <div>MP สูงสุด: <b class="text-[#38bdf8]">${getMaxMp()}</b></div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1.5 text-xs">
+        <div class="font-bold text-[#fde047]">อุปกรณ์สวมใส่ (แตะเพื่อสลับ)</div>
+        <div class="grid grid-cols-2 gap-1 text-[#e2e8f0]">
+          <div>🗡️ อาวุธ: <b>${getWeapon().name}</b></div>
+          <div>🛡️ เกราะ: <b>${getArmor() ? getArmor().name : 'ยังไม่มี'}</b></div>
+          <div>🎩 หมวก: <b>${getHat() ? getHat().name : 'ยังไม่มี'}</b></div>
+          <div>🎀 ประดับ: <b>${getAccessory() ? getAccessory().name : 'ยังไม่มี'}</b></div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-1">${ownedList}</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="font-bold text-xs text-[#fde047]">คลังวัตถุดิบคราฟ (ดรอปจากมอนสเตอร์)</div>
+        <div class="grid grid-cols-2 gap-1.5">${matGrid}</div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="font-bold text-xs text-[#fde047]">ไอเทมฟื้นพลัง</div>
+        <div class="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
+          <div>🍓 นมสตรอว์เบอร์รี (<b>x${p.milk}</b>) — HP +55</div>
+          <button id="useMilkBtn" ${p.milk <= 0 ? 'disabled' : ''} class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">ใช้</button>
+        </div>
+        <div class="flex items-center justify-between p-2 rounded-lg bg-white/5 border border-white/10">
+          <div>🍈 ขนมปังเมลอน (<b>x${p.melonpan}</b>) — HP เต็ม +35 MP</div>
+          <button id="useMelonBtn" ${p.melonpan <= 0 ? 'disabled' : ''} class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">ใช้</button>
+        </div>
+      </div>
+    `);
+
+    ui.modalBody.querySelectorAll('[data-eq]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        equipGear(btn.getAttribute('data-eq'));
+        audio.sfx('equip');
+        openBagModal();
+      });
+    });
+    const b1 = document.getElementById('useMilkBtn');
+    if (b1) b1.addEventListener('click', () => {
+      if (p.milk <= 0) return;
+      p.milk--; p.hp = Math.min(p.maxHp, p.hp + 55); audio.sfx('heal'); updateHud(); openBagModal();
+    });
+    const b2 = document.getElementById('useMelonBtn');
+    if (b2) b2.addEventListener('click', () => {
+      if (p.melonpan <= 0) return;
+      p.melonpan--; p.hp = p.maxHp; p.mp = Math.min(p.maxMp, p.mp + 35); audio.sfx('heal'); updateHud(); openBagModal();
+    });
+  }
+
+  function openQuestModal() {
+    const list = Object.values(state.quests).map(q => {
+      const status = q.completed
+        ? '<span class="text-emerald-400 font-bold">สำเร็จแล้ว ✓</span>'
+        : q.accepted
+          ? `<span class="text-[#fde047] font-bold">กำลังทำ (${q.progress}/${q.target})</span>`
+          : '<span class="text-white/50">ยังไม่รับ</span>';
+      return `
+        <div class="p-2.5 rounded-lg bg-white/5 border border-white/10">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-[#fff1f2]">📜 ${q.title}</div>
+            <div class="text-xs">${status}</div>
+          </div>
+          <div class="text-xs text-[#cbd5e1] mt-1">${q.desc}</div>
+          <div class="text-xs text-[#f59e0b] mt-1">รางวัล: ${q.rewardGold}G · ${q.rewardExp} EXP</div>
+        </div>
+      `;
+    }).join('');
+    openModal('📜 บันทึกเควสต์หลังเลิกเรียน', list);
+  }
+
+  function handleNpcInteract(npc) {
+    if (npc.id === 'senpai') {
+      const q1 = state.quests.q1;
+      if (!q1.accepted) {
+        startDialogue([
+          { portrait: 'senpai', speaker: 'รุ่นพี่เร็น (ประธานชมรมเคนโด้)', text: 'มีนา! ฝากช่วยซ้อมมือจัดการ "สไลม์หมึก 4 ตัว" แถวนี้ก่อนนะ แล้วอย่าลืมเก็บ "หยดหมึกเงา" ที่มันดรอปไปให้มิโอะคราฟเกราะกับหมวกด้วย!' },
+        ], () => {
+          q1.accepted = true;
+          addPopup(state.player.x + 11, state.player.y - 16, 'รับเควสต์รุ่นพี่เร็น!', '#fde047');
+          updateHud();
+        });
+      } else if (!q1.completed && q1.progress >= q1.target) {
+        startDialogue([
+          { portrait: 'senpai', speaker: 'รุ่นพี่เร็น', text: 'ยอดเยี่ยมมากมีนา! เอารางวัลไปเตรียมตัว แล้วเดินผ่าน "ห้องสมุดต้องห้าม" ทางขวาสุดไปตามหายูอิได้เลย!' },
+        ], () => {
+          q1.completed = true;
+          state.player.gold += q1.rewardGold;
+          gainExp(q1.rewardExp);
+          audio.sfx('chest');
+          addPopup(state.player.x + 11, state.player.y - 16, `+${q1.rewardGold}G +${q1.rewardExp}EXP!`, '#fde047');
+          updateHud();
+        });
+      } else if (!q1.completed) {
+        startDialogue([{ portrait: 'senpai', speaker: 'รุ่นพี่เร็น', text: `จัดการสไลม์หมึกไปแล้ว ${q1.progress}/${q1.target} ตัว! ลองคราฟดาบไม้พันยันต์หรือหมวกเบเรต์ที่โต๊ะมิโอะดูนะ` }]);
+      } else {
+        startDialogue([{ portrait: 'senpai', speaker: 'รุ่นพี่เร็น', text: state.clockBossDefeated ? 'เธอช่วยทั้งโรงเรียนไว้ได้จริงๆ ขอบคุณมากนะมีนา!' : 'สู้ๆ นะมีนา! ลุยผ่านห้องสมุดต้องห้ามทางขวาสุดไปเลย!' }]);
+      }
+    } else if (npc.id === 'mio') {
+      if (!state.storyFlags.mioLoreSeen) {
+        state.storyFlags.mioLoreSeen = true;
+        startDialogue([
+          { portrait: 'mio', speaker: 'มิโอะ (ช่างคราฟชมรมหัตถกรรม)', text: 'หวัดดีค่ะรุ่นพี่มีนา! หนูใช้เครื่องมือชมรมดัดแปลงวัตถุดิบที่ดรอปจากมอนสเตอร์ให้เป็น "อาวุธ เกราะ และหมวก" สุดเจ๋งได้นะ!' },
+          { portrait: 'mio', speaker: 'มิโอะ', text: 'หมวกที่คราฟจะใส่โชว์บนหัวรุ่นพี่เลยด้วย! มาลองดูแบบแปลนกันค่ะ (กดปุ่ม ⚒️ คราฟของ ข้างบนได้ทุกที่เลยนะ!)' },
+        ], () => openCraftModal('weapon'));
+      } else {
+        openCraftModal(state.craftTab);
+      }
+    } else if (npc.id === 'shop') {
+      if (!state.storyFlags.shopLoreSeen) {
+        state.storyFlags.shopLoreSeen = true;
+        startDialogue([
+          { portrait: 'shop', speaker: 'ป้าสมศรี ร้านสหกรณ์', text: 'อ้าวหนูมีนา! ป้าไม่หลับเพราะกินขนมปังเมลอนสูตรลับจ้า เมื่อกี้เห็นหนูยูอิวิ่งผ่านห้องสมุดออกไปทางถนนการค้าแน่ะ แวะซื้อของก่อนนะลูก!' },
+        ], () => openShopModal());
+      } else {
+        openShopModal();
+      }
+    } else if (npc.id === 'librarian') {
+      const qLib = state.quests.q_lib;
+      if (!qLib.accepted) {
+        startDialogue([
+          { portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: 'หนูมีนา! โกเล็มพจนานุกรมกับภูตเทียนไขกำลังทำหนังสือกระจุยกระจายหมดเลย ช่วยปราบพวกมัน 4 ตัวหน่อยได้ไหม?' },
+          { portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: 'พวกมันดรอป "ศิลาอักษร" กับ "เฟืองปริศนา" ที่หายากมาก เอาไปคราฟดาบกับชุดเกราะระดับสูงได้เลยนะ!' },
+        ], () => {
+          qLib.accepted = true;
+          addPopup(state.player.x + 11, state.player.y - 16, 'รับเควสต์ห้องสมุด!', '#fde047');
+          updateHud();
+        });
+      } else if (!qLib.completed && qLib.progress >= qLib.target) {
+        startDialogue([
+          { portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: 'ขอบใจมากนะหนู! ลุงเจอในบันทึกเก่าว่า ต้นตอของคำสาประฆัง 17:00 น. อยู่บน "ดาดฟ้าหอนาฬิกา" นะ แต่ต้องไปหายูอิที่ศาลเจ้าก่อน!' },
+        ], () => {
+          qLib.completed = true;
+          state.player.gold += qLib.rewardGold;
+          state.player.materials.stone += 2;
+          gainExp(qLib.rewardExp);
+          audio.sfx('chest');
+          addPopup(state.player.x + 11, state.player.y - 16, `+${qLib.rewardGold}G +2 🪨!`, '#fde047');
+          updateHud();
+        });
+      } else if (!qLib.completed) {
+        startDialogue([{ portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: `จัดการโกเล็ม/ภูตเทียนไขได้ ${qLib.progress}/${qLib.target} ตัวแล้ว! บนชั้นหนังสือสูงมีหีบสมบัติซ่อนอยู่ 2 ใบด้วยนะ` }]);
+      } else {
+        startDialogue([{ portrait: 'librarian', speaker: 'ลุงบรรณารักษ์', text: 'เดินออกไปทางขวาสุดของห้องสมุดจะทะลุถึงถนนการค้าพลบค่ำเลยนะหนู!' }]);
+      }
+    } else if (npc.id === 'luckycat') {
+      const q2 = state.quests.q2;
+      if (!q2.accepted) {
+        startDialogue([
+          { portrait: 'luckycat', speaker: 'คุโระเนโกะ (แมวกวักศาลเจ้า)', text: 'เมี้ยว~! ท่านยูอิขึ้นไปต้านพลังมืดบนศาลเจ้าแล้วเมี้ยว! ช่วยปราบแมวเงาหรือหุ่นกาชา 4 ตัวหน่อยนะ แมวเงาดรอป "ขนแมวเงา" เอาไปคราฟที่คาดหูแมวกับเกราะได้ด้วยเมี้ยว!' },
+        ], () => {
+          q2.accepted = true;
+          addPopup(state.player.x + 11, state.player.y - 16, 'รับเควสต์คุโระเนโกะ!', '#fde047');
+          updateHud();
+        });
+      } else if (!q2.completed && q2.progress >= q2.target) {
+        startDialogue([
+          { portrait: 'luckycat', speaker: 'คุโระเนโกะ', text: 'เก่งมากเมี้ยว! รับรางวัลและขนแมวเงาเพิ่มไปเลย แล้วรีบขึ้นศาลเจ้าทางขวาสุดไปช่วยท่านยูอิกันเถอะ!' },
+        ], () => {
+          q2.completed = true;
+          state.player.gold += q2.rewardGold;
+          state.player.materials.fur += 2;
+          gainExp(q2.rewardExp);
+          audio.sfx('chest');
+          addPopup(state.player.x + 11, state.player.y - 16, `+${q2.rewardGold}G +2 🐾!`, '#fde047');
+          updateHud();
+        });
+      } else if (!q2.completed) {
+        startDialogue([{ portrait: 'luckycat', speaker: 'คุโระเนโกะ', text: `ปราบแมวเงา/หุ่นกาชาได้ ${q2.progress}/${q2.target} ตัวแล้วเมี้ยว!` }]);
+      } else {
+        startDialogue([{ portrait: 'luckycat', speaker: 'คุโระเนโกะ', text: 'ทางขวาสุดคือทางขึ้นศาลเจ้าจันทร์เพ็ญแล้วเมี้ยว!' }]);
+      }
+    } else if (npc.id === 'yui') {
+      if (state.clockBossDefeated) {
+        startDialogue([{ portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'ขอบคุณมากนะมีนา! ทั้งศาลเจ้าและโรงเรียนปลอดภัยเพราะเธอเลย!' }]);
+      } else if (state.bossDefeated) {
+        startDialogue([{ portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'ประตูวาร์ปสีทองทางขวาสุดเปิดแล้ว! อย่าลืมกด [⚒️ คราฟของ] ใช้แก่นซากุระจันทราสร้างชุดเทพก่อนขึ้นดาดฟ้าหอนาฬิกานะมีนา!' }]);
+      } else {
+        startDialogue([{ portrait: 'yui', speaker: 'ยูอิ (มิโกะฝึกหัด)', text: 'ราชาข้อสอบปีศาจอยู่ด้านในศาลเจ้า ถ้าบาดเจ็บก็แวะพักที่โคมศักดิ์สิทธิ์ข้างหลังฉันได้ตลอดนะ!' }]);
+      }
+    }
+  }
+
+  function tryInteract() {
+    const p = state.player;
+    const z = ZONES[state.zoneId];
+    const px = p.x + p.w / 2;
+    const pyBottom = p.y + p.h;
+
+    for (const ch of z.chests) {
+      if (state.openedChests[ch.id]) continue;
+      if (Math.abs(px - ch.x) < 30 && Math.abs(pyBottom - ch.y) < 30) {
+        state.openedChests[ch.id] = true;
+        p.gold += ch.gold || 0;
+        if (ch.milk) p.milk += ch.milk;
+        if (ch.melonpan) p.melonpan += ch.melonpan;
+        let matTxt = '';
+        if (ch.mat) {
+          for (const [mid, qty] of Object.entries(ch.mat)) {
+            p.materials[mid] = (p.materials[mid] || 0) + qty;
+            matTxt += ` +${qty}${MATERIALS[mid].icon}`;
+          }
+        }
+        audio.sfx('chest');
+        spawnParticles(ch.x, ch.y - 12, '#fde047', 18, 95);
+        addPopup(ch.x, ch.y - 24, `+${ch.gold}G${matTxt}`, '#fde047');
+        updateHud();
+        return true;
+      }
+    }
+    for (const npc of z.npcs) {
+      if (Math.abs(px - (npc.x + npc.w / 2)) < 36 && Math.abs(pyBottom - (npc.y + npc.h)) < 32) {
+        handleNpcInteract(npc);
+        return true;
+      }
+    }
+    if (z.savePoint && Math.abs(px - z.savePoint.x) < 34 && Math.abs(pyBottom - z.savePoint.y) < 34) {
+      p.hp = p.maxHp; p.mp = p.maxMp;
+      saveGame();
+      audio.sfx('heal');
+      spawnParticles(z.savePoint.x, z.savePoint.y - 22, '#38bdf8', 18, 85);
+      addPopup(z.savePoint.x, z.savePoint.y - 44, 'ฟื้นพลังเต็ม & เซฟแล้ว!', '#38bdf8');
+      updateHud();
+      return true;
+    }
+    for (const pt of z.portals) {
+      if (pt.requiresBoss1 && !state.bossDefeated) continue;
+      if (Math.abs(px - pt.x) < 34 && Math.abs(pyBottom - pt.y) < 36) {
+        audio.sfx('dash');
+        enterZone(pt.to, pt.spawnX);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // =========================================================================
+  // 11. COMBAT, DROPS & PHYSICS UPDATE
+  // =========================================================================
+  function damageEnemy(enemy, rawDmg, knockDir, isCrit = false) {
+    const dmg = Math.max(1, Math.round(rawDmg));
+    enemy.hp -= dmg;
+    enemy.hurtTimer = 0.16;
+    enemy.vx = knockDir * (enemy.isBoss ? 50 : 125);
+    if (!enemy.fly) enemy.vy = -95;
+    state.hitStop = isCrit ? 0.055 : 0.03;
+    triggerShake(isCrit ? 4 : 2, isCrit ? 0.14 : 0.08);
+    audio.sfx(isCrit ? 'crit' : 'hit');
+    spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, isCrit ? '#fde047' : '#fda4af', isCrit ? 14 : 8, 95);
+    addPopup(enemy.x + enemy.w / 2, enemy.y - 6, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#fde047' : '#ffffff');
+
+    if (enemy.type === 'boss' && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.5 && !state.storyFlags.bossHalfDialogDone) {
+      state.storyFlags.bossHalfDialogDone = true;
+      enemy.enraged = true;
+      startDialogue([
+        { portrait: 'boss', speaker: 'ราชาข้อสอบปีศาจ (โหมดโกรธ!)', text: 'หนอยแน่!! รับพลัง "ข้อสอบอัตนัย 5 หน้าเต็ม" ของข้าไปซะ!!' },
+      ]);
+    }
+    if (enemy.type === 'clockboss' && enemy.hp > 0 && enemy.hp <= enemy.maxHp * 0.5 && !state.storyFlags.clockBossHalfDone) {
+      state.storyFlags.clockBossHalfDone = true;
+      enemy.enraged = true;
+      startDialogue([
+        { portrait: 'clockboss', speaker: 'จอมมารระฆังกาลเวลา (เร่งเวลา!)', text: 'เข็มนาฬิกาจะหมุนย้อนกลับ!! จงจมอยู่ในห้วงเวลา 17:00 น. ตลอดกาล!!' },
+      ]);
+    }
+    if (enemy.hp <= 0) onEnemyDefeated(enemy);
+  }
+
+  function onEnemyDefeated(enemy) {
+    const p = state.player;
+    spawnParticles(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, '#f472b6', enemy.isBoss ? 44 : 16, enemy.isBoss ? 160 : 100);
+    p.gold += enemy.gold;
+    p.mp = Math.min(p.maxMp, p.mp + 6);
+    addPopup(enemy.x + enemy.w / 2, enemy.y - 14, `+${enemy.gold}G +${enemy.exp}EXP`, '#fde047');
+
+    // Spawn Physical Loot Drops!
+    spawnMonsterDrops(enemy);
+
+    if (enemy.type === 'slime' && state.quests.q1.accepted && !state.quests.q1.completed) {
+      state.quests.q1.progress = Math.min(state.quests.q1.target, state.quests.q1.progress + 1);
+    }
+    if ((enemy.type === 'golem' || enemy.type === 'candle') && state.quests.q_lib.accepted && !state.quests.q_lib.completed) {
+      state.quests.q_lib.progress = Math.min(state.quests.q_lib.target, state.quests.q_lib.progress + 1);
+    }
+    if ((enemy.type === 'cat' || enemy.type === 'gacha') && state.quests.q2.accepted && !state.quests.q2.completed) {
+      state.quests.q2.progress = Math.min(state.quests.q2.target, state.quests.q2.progress + 1);
+    }
+
+    if (enemy.type === 'boss') {
+      state.bossDefeated = true;
+      state.quests.q3.progress = 1;
+      state.quests.q3.completed = true;
+      p.gold += state.quests.q3.rewardGold;
+      gainExp(enemy.exp + state.quests.q3.rewardExp);
+      state.projectiles = [];
+      audio.setOverrideTrack(null, false);
+      setTimeout(() => triggerAfterBoss1Cutscene(), 600);
+    } else if (enemy.type === 'clockboss') {
+      state.clockBossDefeated = true;
+      state.quests.q4.progress = 1;
+      state.quests.q4.completed = true;
+      p.badgeEarned = true;
+      p.gold += state.quests.q4.rewardGold;
+      gainExp(enemy.exp + state.quests.q4.rewardExp);
+      state.enemies = [];
+      state.projectiles = [];
+      audio.setOverrideTrack(null, false);
+      setTimeout(() => triggerTrueEndingCutscene(), 600);
+    } else {
+      audio.sfx('enemyDefeat');
+      gainExp(enemy.exp);
+    }
+    updateHud();
+  }
+
+  function hurtPlayer(rawDmg, knockDir) {
+    const p = state.player;
+    if (p.invulnTimer > 0 || state.mode !== 'playing') return;
+    const dmg = Math.max(2, Math.round(rawDmg - getDef() * 0.65));
+    p.hp = Math.max(0, p.hp - dmg);
+    p.invulnTimer = 0.9;
+    p.vx = knockDir * 145;
+    p.vy = -155;
+    audio.sfx('hurt');
+    triggerShake(4, 0.16);
+    spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#ef4444', 12, 90);
+    addPopup(p.x + p.w / 2, p.y - 10, `-${dmg}`, '#f87171');
+    updateHud();
+
+    if (p.hp <= 0) {
+      openModal('💫 หมดแรงแล้ว... พักดื่มนมก่อนนะ!', `
+        <div class="text-center space-y-3 py-2">
+          <p class="text-sm text-[#e2e8f0]">น้องมีนาถูกภูตเงาเล่นงานจนหมดแรง แต่รุ่นพี่เร็นช่วยพากลับมาพักที่หน้าโรงเรียนแล้ว!</p>
+          <p class="text-xs text-[#fde047]">เลเวล วัตถุดิบคราฟ เงิน และอุปกรณ์ทั้งหมดยังอยู่ครบ</p>
+          <button id="btnRespawn" class="px-5 py-2 rounded-lg bg-[#e11d48] hover:bg-[#be123c] text-white font-bold text-xs cursor-pointer">
+            ▶ ลุกขึ้นสู้ใหม่ที่ลานโรงเรียน
+          </button>
+        </div>
+      `, false);
+      document.getElementById('btnRespawn').addEventListener('click', () => {
+        p.hp = p.maxHp; p.mp = p.maxMp;
+        ui.modalOverlay.classList.add('hidden');
+        state.mode = 'playing';
+        enterZone('schoolyard', 100, true);
+      });
+    }
+  }
+
+  function justPressed(k) { return keys[k] && !prevKeys[k]; }
+
+  function updatePlaying(dt) {
+    const p = state.player;
+    const z = ZONES[state.zoneId];
+
+    p.mp = Math.min(p.maxMp, p.mp + dt * 2.6);
+
+    if (p.attackTimer > 0) p.attackTimer -= dt;
+    if (p.attackCooldown > 0) p.attackCooldown -= dt;
+    if (p.comboWindow > 0) p.comboWindow -= dt;
+    if (p.dashTimer > 0) p.dashTimer -= dt;
+    if (p.dashCooldown > 0) p.dashCooldown -= dt;
+    if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    if (p.coyoteTimer > 0) p.coyoteTimer -= dt;
+    if (p.jumpBuf > 0) p.jumpBuf -= dt;
+
+    if (justPressed('interact')) { if (tryInteract()) return; }
+    if (justPressed('heal')) useHealItem();
+
+    if (justPressed('dash') && p.dashCooldown <= 0) {
+      p.dashTimer = 0.19; p.dashCooldown = 0.65;
+      p.invulnTimer = Math.max(p.invulnTimer, 0.25);
+      p.vx = p.facing * 315; p.vy = 0;
+      audio.sfx('dash');
+      spawnParticles(p.x + p.w / 2, p.y + p.h * 0.6, '#fda4af', 9, 60);
+    }
+
+    const moveSpeed = 148;
+    if (p.dashTimer > 0) {
+      p.afterimages.push({ x: p.x, y: p.y, facing: p.facing, alpha: 0.6 });
+    } else {
+      let dir = 0;
+      if (keys.left) dir -= 1;
+      if (keys.right) dir += 1;
+      if (dir !== 0) {
+        p.facing = dir;
+        p.vx += (dir * moveSpeed - p.vx) * Math.min(1, dt * 18);
+        const prevStep = Math.floor(p.animTime / 2.2);
+        p.animTime += dt * 9;
+        if (p.grounded && Math.floor(p.animTime / 2.2) !== prevStep) {
+          audio.sfx('step');
+        }
+      } else {
+        p.vx *= Math.pow(0.001, dt);
+        if (Math.abs(p.vx) < 2) p.vx = 0;
+        p.animTime += dt * 3;
+      }
+    }
+
+    if (justPressed('jump')) p.jumpBuf = 0.12;
+    if (p.jumpBuf > 0) {
+      if (p.grounded || p.coyoteTimer > 0) {
+        if (keys.down && p.y + p.h < GROUND_Y - 2) {
+          p.y += 5; p.grounded = false; p.jumpBuf = 0;
+        } else {
+          p.vy = -315; p.grounded = false; p.coyoteTimer = 0; p.jumpsLeft = 1; p.jumpBuf = 0;
+          audio.sfx('jump');
+          spawnParticles(p.x + p.w / 2, p.y + p.h, '#e2e8f0', 6, 55);
+        }
+      } else if (p.jumpsLeft > 0) {
+        p.vy = -280; p.jumpsLeft = 0; p.jumpBuf = 0;
+        audio.sfx('djump');
+        spawnParticles(p.x + p.w / 2, p.y + p.h, '#fda4af', 11, 75);
+      }
+    }
+
+    if (justPressed('attack') && p.attackCooldown <= 0) {
+      p.comboStep = p.comboWindow > 0 ? (p.comboStep % 3) + 1 : 1;
+      p.attackTimer = 0.18;
+      p.attackCooldown = p.comboStep === 3 ? 0.28 : 0.19;
+      p.comboWindow = 0.5;
+      p.hasHitThisSwing.clear();
+      p.vx += p.facing * (p.comboStep === 3 ? 75 : 32);
+      audio.sfx('slash' + p.comboStep);
+    }
+
+    if (justPressed('skill')) {
+      if (p.mp >= 12) {
+        p.mp -= 12; p.attackTimer = 0.16; audio.sfx('skill');
+        state.projectiles.push({
+          from: 'player', kind: 'sakura',
+          x: p.x + (p.facing > 0 ? p.w + 2 : -22), y: p.y + 10,
+          vx: p.facing * 260, vy: 0, w: 24, h: 18,
+          dmg: Math.round(getAtk() * 1.45), pierce: 3, hitIds: new Set(), life: 1.2,
+        });
+        spawnParticles(p.x + p.w / 2 + p.facing * 14, p.y + 18, '#f472b6', 10, 80);
+        updateHud();
+      } else {
+        addPopup(p.x + p.w / 2, p.y - 10, 'MP ไม่พอ!', '#38bdf8');
+      }
+    }
+
+    if (justPressed('tempest')) {
+      if (p.level < 3) {
+        addPopup(p.x + p.w / 2, p.y - 10, 'ปลดล็อกที่ Lv.3!', '#f472b6');
+      } else if (p.mp >= 22) {
+        p.mp -= 22; audio.sfx('tempest'); triggerShake(5, 0.22);
+        spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#f472b6', 34, 150);
+        spawnParticles(p.x + p.w / 2, p.y + p.h / 2, '#fde047', 20, 125);
+        for (const e of state.enemies) {
+          if (e.hp <= 0) continue;
+          const dist = Math.hypot((e.x + e.w / 2) - (p.x + p.w / 2), (e.y + e.h / 2) - (p.y + p.h / 2));
+          if (dist < 130) damageEnemy(e, getAtk() * 2.25, (e.x >= p.x ? 1 : -1), true);
+        }
+        updateHud();
+      } else {
+        addPopup(p.x + p.w / 2, p.y - 10, 'MP ไม่พอ (22)!', '#38bdf8');
+      }
+    }
+
+    const prevBottom = p.y + p.h;
+    if (p.dashTimer <= 0) p.vy = Math.min(440, p.vy + GRAVITY * dt);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.x = Math.max(8, Math.min(z.width - p.w - 8, p.x));
+
+    p.grounded = false;
+    if (p.vy >= 0) {
+      for (const plat of z.platforms) {
+        const withinX = (p.x + p.w - 3) > plat.x && (p.x + 3) < (plat.x + plat.w);
+        if (withinX && prevBottom <= plat.y + 4 && (p.y + p.h) >= plat.y) {
+          p.y = plat.y - p.h; p.vy = 0; p.grounded = true; break;
+        }
+      }
+    }
+    if (p.y + p.h >= GROUND_Y) { p.y = GROUND_Y - p.h; p.vy = 0; p.grounded = true; }
+    if (p.grounded) { p.coyoteTimer = 0.11; p.jumpsLeft = 2; }
+
+    for (let i = p.afterimages.length - 1; i >= 0; i--) {
+      p.afterimages[i].alpha -= dt * 3.5;
+      if (p.afterimages[i].alpha <= 0) p.afterimages.splice(i, 1);
+    }
+
+    // Sword Hitbox
+    if (p.attackTimer > 0.03) {
+      const reach = p.comboStep === 3 ? 58 : 48;
+      const hx = p.facing > 0 ? p.x + p.w - 4 : p.x - reach + 4;
+      const hy = p.y - 4, hw = reach, hh = p.h + 6;
+      for (const e of state.enemies) {
+        if (e.hp <= 0 || p.hasHitThisSwing.has(e.id)) continue;
+        if (rectsOverlap(hx, hy, hw, hh, e.x, e.y, e.w, e.h)) {
+          p.hasHitThisSwing.add(e.id);
+          const isCrit = Math.random() < getCrit() || p.comboStep === 3;
+          const mult = p.comboStep === 3 ? 1.45 : (p.comboStep === 2 ? 1.12 : 1.0);
+          damageEnemy(e, getAtk() * mult * (isCrit ? 1.35 : 1), p.facing, isCrit);
+        }
+      }
+    }
+
+    // Update Physical Monster Item Drops (Gravity + Magnet Pickup!)
+    const pcx = p.x + p.w / 2, pcy = p.y + p.h / 2;
+    for (let i = state.drops.length - 1; i >= 0; i--) {
+      const d = state.drops[i];
+      d.life -= dt;
+      d.bob += dt * 5;
+      if (d.life <= 0) { state.drops.splice(i, 1); continue; }
+      const dist = Math.hypot(pcx - d.x, pcy - d.y);
+      if (dist < 46) {
+        // Gentle magnetic pull toward Mina
+        d.x += ((pcx - d.x) / Math.max(1, dist)) * 220 * dt;
+        d.y += ((pcy - d.y) / Math.max(1, dist)) * 220 * dt;
+        if (dist < 16) {
+          p.materials[d.matId] = (p.materials[d.matId] || 0) + 1;
+          const m = MATERIALS[d.matId];
+          audio.sfx('loot');
+          spawnParticles(d.x, d.y, m.color, 6, 65);
+          addPopup(p.x + p.w / 2, p.y - 14, `+1 ${m.icon} ${m.name}`, m.color);
+          state.drops.splice(i, 1);
+          updateHud();
+          continue;
+        }
+      } else {
+        d.vy = Math.min(360, d.vy + GRAVITY * 0.8 * dt);
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        d.vx *= Math.pow(0.08, dt);
+        d.x = Math.max(14, Math.min(z.width - 14, d.x));
+        if (d.y >= GROUND_Y - 7) {
+          d.y = GROUND_Y - 7;
+          d.vy = Math.abs(d.vy) > 40 ? -d.vy * 0.35 : 0;
+        }
+      }
+    }
+
+    // Update Enemies
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+      e.anim += dt * 5;
+      if (e.hurtTimer > 0) e.hurtTimer -= dt;
+
+      const dx = pcx - (e.x + e.w / 2);
+      const dy = pcy - (e.y + e.h / 2);
+      const dist = Math.hypot(dx, dy);
+
+      if (e.isBoss) {
+        updateBossAI(e, dt, dx, dy, dist);
+        if (state.mode !== 'playing') return;
+      } else {
+        if (e.hurtTimer <= 0) {
+          if (e.fly) {
+            if (dist < 200) {
+              e.facing = dx >= 0 ? 1 : -1;
+              if (e.shooter && dist < 175 && dist > 68) {
+                e.vx *= 0.88;
+                e.vy = Math.sin(e.anim * 2) * 20;
+                e.aiTimer -= dt;
+                if (e.aiTimer <= 0) {
+                  e.aiTimer = 2.0;
+                  const ang = Math.atan2(dy, dx);
+                  state.projectiles.push({
+                    from: 'enemy', kind: 'flame',
+                    x: e.x + e.w / 2, y: e.y + 8,
+                    vx: Math.cos(ang) * 135, vy: Math.sin(ang) * 135,
+                    w: 9, h: 9, dmg: e.atk, life: 2.3,
+                  });
+                }
+              } else {
+                e.vx += (Math.sign(dx) * e.speed - e.vx) * Math.min(1, dt * 4);
+                const targetY = Math.min(GROUND_Y - 28, p.y - 2 + Math.sin(e.anim * 2) * 14);
+                e.vy += ((targetY - e.y) * 2.5 - e.vy) * Math.min(1, dt * 4);
+              }
+            } else {
+              e.vx = Math.sin(e.anim * 0.7) * 28;
+              e.vy = Math.cos(e.anim * 1.4) * 18;
+            }
+          } else {
+            if (dist < 185) {
+              e.facing = dx >= 0 ? 1 : -1;
+              if (e.shooter && dist < 165 && dist > 70) {
+                e.vx *= 0.85;
+                e.aiTimer -= dt;
+                if (e.aiTimer <= 0) {
+                  e.aiTimer = 2.0;
+                  state.projectiles.push({
+                    from: 'enemy', kind: 'capsule',
+                    x: e.x + e.w / 2, y: e.y + 8,
+                    vx: e.facing * 135, vy: -24, w: 10, h: 10, dmg: e.atk, life: 2.2,
+                  });
+                }
+              } else {
+                e.vx += (e.facing * e.speed - e.vx) * Math.min(1, dt * 6);
+                if (e.type === 'cat' && e.y + e.h >= GROUND_Y - 1 && Math.abs(dx) < 105) {
+                  e.aiTimer -= dt;
+                  if (e.aiTimer <= 0) { e.vy = -215; e.vx = e.facing * 145; e.aiTimer = 1.6; }
+                }
+              }
+            } else {
+              if (e.x < e.homeX - 50) e.facing = 1;
+              if (e.x > e.homeX + 50) e.facing = -1;
+              e.vx = e.facing * e.speed * 0.5;
+            }
+          }
+        }
+        if (!e.fly) e.vy += GRAVITY * dt;
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.x = Math.max(20, Math.min(z.width - e.w - 20, e.x));
+        if (!e.fly && e.y + e.h >= GROUND_Y) { e.y = GROUND_Y - e.h; e.vy = 0; }
+        if (e.fly) e.y = Math.max(36, Math.min(GROUND_Y - e.h - 4, e.y));
+      }
+
+      if (rectsOverlap(p.x + 3, p.y + 4, p.w - 6, p.h - 6, e.x + 3, e.y + 3, e.w - 6, e.h - 6)) {
+        hurtPlayer(e.atk, dx >= 0 ? 1 : -1);
+      }
+    }
+
+    // Projectiles
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const pr = state.projectiles[i];
+      pr.life -= dt; pr.x += pr.vx * dt; pr.y += pr.vy * dt;
+      if (pr.kind === 'capsule') pr.vy += 90 * dt;
+      if (pr.life <= 0 || pr.x < 0 || pr.x > z.width || pr.y > GROUND_Y) {
+        state.projectiles.splice(i, 1); continue;
+      }
+      if (pr.from === 'player') {
+        if (Math.random() < 0.5) {
+          state.particles.push({ x: pr.x + pr.w / 2, y: pr.y + pr.h / 2, vx: -pr.vx * 0.1, vy: (Math.random() - 0.5) * 24, color: '#fda4af', size: 2, life: 0.22, maxLife: 0.22 });
+        }
+        for (const e of state.enemies) {
+          if (e.hp <= 0 || pr.hitIds.has(e.id)) continue;
+          if (rectsOverlap(pr.x, pr.y, pr.w, pr.h, e.x, e.y, e.w, e.h)) {
+            pr.hitIds.add(e.id); pr.pierce--;
+            damageEnemy(e, pr.dmg, Math.sign(pr.vx), Math.random() < getCrit());
+            if (pr.pierce <= 0) { state.projectiles.splice(i, 1); break; }
+          }
+        }
+      } else {
+        if (rectsOverlap(pr.x, pr.y, pr.w, pr.h, p.x + 3, p.y + 4, p.w - 6, p.h - 6)) {
+          hurtPlayer(pr.dmg, Math.sign(pr.vx) || -1);
+          state.projectiles.splice(i, 1);
+        }
+      }
+    }
+
+    const targetCam = Math.max(0, Math.min(z.width - W, p.x - W * 0.4));
+    state.cameraX += (targetCam - state.cameraX) * Math.min(1, dt * 8);
+  }
+
+  function updateBossAI(boss, dt, dx, dy) {
+    const p = state.player;
+    const isClock = boss.type === 'clockboss';
+    const arenaMinX = isClock ? 580 : 140;
+    const arenaMaxX = isClock ? 1090 : 710;
+    const triggerX = isClock ? 635 : 265;
+
+    if (!boss.active) {
+      boss.y = 84 + Math.sin(boss.anim * 1.2) * 8;
+      if (p.x > triggerX) {
+        if (isClock && !state.storyFlags.clockBossIntroDone) triggerClockBossIntroCutscene(boss);
+        else if (!isClock && !state.storyFlags.bossIntroDone) triggerBossIntroCutscene(boss);
+        else boss.active = true;
+      }
+      return;
+    }
+
+    audio.setOverrideTrack('boss', !!boss.enraged);
+    boss.facing = dx >= 0 ? 1 : -1;
+    const speedMult = boss.enraged ? 1.28 : 1.0;
+    boss.aiTimer -= dt * speedMult;
+
+    if (boss.bossPhase === 'idle') {
+      const midX = (arenaMinX + arenaMaxX) / 2;
+      const hoverX = p.x > midX ? arenaMinX + 80 : arenaMaxX - 95;
+      const hoverY = 76 + Math.sin(boss.anim * 1.5) * 14;
+      boss.x += (hoverX - boss.x) * Math.min(1, dt * 2.0);
+      boss.y += (hoverY - boss.y) * Math.min(1, dt * 2.5);
+
+      if (boss.aiTimer <= 0) {
+        const roll = Math.random();
+        if (roll < 0.48) {
+          boss.bossPhase = 'barrage';
+          boss.aiTimer = 0.72;
+          if (isClock) {
+            // Clock Boss: Radial 6-orb golden time ring!
+            const count = boss.enraged ? 8 : 6;
+            for (let k = 0; k < count; k++) {
+              const ang = (Math.PI * 2 * k) / count + state.time;
+              state.projectiles.push({
+                from: 'enemy', kind: 'timeorb',
+                x: boss.x + boss.w / 2, y: boss.y + boss.h / 2,
+                vx: Math.cos(ang) * 135 * speedMult, vy: Math.sin(ang) * 135 * speedMult,
+                w: 10, h: 10, dmg: boss.atk, life: 2.8,
+              });
+            }
+          } else {
+            const baseAng = Math.atan2(dy, dx);
+            const spread = boss.enraged ? [-0.42, -0.18, 0.18, 0.42] : [-0.32, 0, 0.32];
+            spread.forEach(offset => {
+              const ang = baseAng + offset;
+              state.projectiles.push({
+                from: 'enemy', kind: 'orb',
+                x: boss.x + boss.w / 2, y: boss.y + boss.h / 2,
+                vx: Math.cos(ang) * 138 * speedMult, vy: Math.sin(ang) * 138 * speedMult,
+                w: 10, h: 10, dmg: boss.atk, life: 2.8,
+              });
+            });
+          }
+          audio.sfx('skill');
+        } else if (roll < 0.85) {
+          boss.bossPhase = 'telegraph';
+          boss.bossTelegraph = boss.enraged ? 0.46 : 0.58;
+          boss.bossTargetX = Math.max(arenaMinX + 20, Math.min(arenaMaxX - 50, p.x));
+          boss.bossTargetY = Math.min(GROUND_Y - boss.h - 4, p.y - 4);
+          audio.sfx('telegraph');
+        } else {
+          const minions = state.enemies.filter(x => !x.isBoss).length;
+          if (boss.hp < boss.maxHp * 0.72 && minions < 2) {
+            const mType = isClock ? 'candle' : 'slime';
+            const sx = Math.max(arenaMinX + 40, Math.min(arenaMaxX - 60, boss.x + (Math.random() < 0.5 ? -70 : 70)));
+            state.enemies.push(createEnemy(mType, sx));
+            spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, isClock ? '#fde047' : '#a855f7', 16, 100);
+            addPopup(boss.x + boss.w / 2, boss.y - 10, isClock ? 'เรียกภูตเทียนไข!' : 'เรียกสมุนหมึก!', '#fde047');
+          }
+          boss.aiTimer = 1.05;
+        }
+      }
+    } else if (boss.bossPhase === 'barrage') {
+      if (boss.aiTimer <= 0) { boss.bossPhase = 'idle'; boss.aiTimer = 1.4; }
+    } else if (boss.bossPhase === 'telegraph') {
+      boss.bossTelegraph -= dt;
+      if (boss.bossTelegraph <= 0) {
+        boss.bossPhase = 'swoop'; boss.aiTimer = 0.62;
+        const ang = Math.atan2(boss.bossTargetY - boss.y, boss.bossTargetX - boss.x);
+        boss.vx = Math.cos(ang) * 270 * speedMult;
+        boss.vy = Math.sin(ang) * 270 * speedMult;
+        audio.sfx('dash');
+      }
+    } else if (boss.bossPhase === 'swoop') {
+      boss.x += boss.vx * dt; boss.y += boss.vy * dt;
+      boss.x = Math.max(arenaMinX, Math.min(arenaMaxX - boss.w, boss.x));
+      boss.y = Math.max(36, Math.min(GROUND_Y - boss.h - 2, boss.y));
+      if (boss.aiTimer <= 0) { boss.bossPhase = 'idle'; boss.aiTimer = 1.45; boss.vx = 0; boss.vy = 0; }
+    }
+  }
+
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  // =========================================================================
+  // 12. RENDERING (5 PARALLAX WORLDS, VISIBLE HATS, DROPS, 2x–3x SPRITES)
+  // =========================================================================
+  function render() {
+    const z = ZONES[state.zoneId];
+    ctx.save();
+
+    if (state.shakeTime > 0) {
+      ctx.translate(Math.round((Math.random() - 0.5) * 2 * state.shakeMag), Math.round((Math.random() - 0.5) * 2 * state.shakeMag));
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, z.skyTop);
+    grad.addColorStop(0.58, z.skyMid);
+    grad.addColorStop(1, z.skyBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    drawBackgroundScenery(z);
+
+    ctx.save();
+    ctx.translate(-Math.round(state.cameraX), 0);
+
+    // Ground
+    ctx.fillStyle = z.groundMain;
+    ctx.fillRect(0, GROUND_Y, z.width, H - GROUND_Y);
+    ctx.fillStyle = z.groundTop;
+    ctx.fillRect(0, GROUND_Y, z.width, 6);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    for (let tx = 0; tx < z.width; tx += 20) {
+      ctx.fillRect(tx, GROUND_Y + 6, 1, H - GROUND_Y);
+      ctx.fillRect(tx, GROUND_Y + 16, 20, 1);
+    }
+
+    // Platforms
+    for (const plat of z.platforms) {
+      ctx.fillStyle = '#181026';
+      ctx.fillRect(plat.x, plat.y, plat.w, 8);
+      ctx.fillStyle = state.zoneId === 'schoolyard' ? '#b45309'
+        : state.zoneId === 'library' ? '#d97706'
+        : state.zoneId === 'street' ? '#94a3b8'
+        : state.zoneId === 'shrine' ? '#b91c1c' : '#64748b';
+      ctx.fillRect(plat.x + 1, plat.y + 1, plat.w - 2, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillRect(plat.x + 1, plat.y + 1, plat.w - 2, 1);
+    }
+
+    if (z.savePoint) drawSavePoint(z.savePoint);
+    for (const pt of z.portals) {
+      if (pt.requiresBoss1 && !state.bossDefeated) continue;
+      drawPortal(pt);
+    }
+    for (const ch of z.chests) drawChest(ch);
+    for (const npc of z.npcs) drawNpc(npc);
+    for (const d of state.drops) drawDrop(d);
+    for (const e of state.enemies) drawEnemy(e);
+
+    drawPlayer();
+
+    for (const pr of state.projectiles) drawProjectile(pr);
+
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    for (const pop of state.popups) {
+      ctx.globalAlpha = Math.min(1, (pop.life / pop.maxLife) * 1.4);
+      ctx.fillStyle = '#090612';
+      ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+    }
+    ctx.globalAlpha = 1;
+
+    drawInteractPrompt();
+    ctx.restore();
+
+    // Ambient Sakura Petals / Sparks
+    for (const pet of state.petals) {
+      ctx.fillStyle = state.zoneId === 'library' ? '#fde68a'
+        : state.zoneId === 'rooftop' ? '#fcd34d'
+        : state.zoneId === 'shrine' ? '#fbcfe8' : '#fda4af';
+      ctx.fillRect(Math.round(pet.x), Math.round(pet.y), pet.size, 2);
+    }
+
+    // Boss HP Bar
+    const boss = state.enemies.find(e => e.isBoss && e.active);
+    if (boss) {
+      const bw = 236, bx = (W - bw) / 2, by = 14;
+      ctx.fillStyle = 'rgba(15, 10, 30, 0.88)';
+      ctx.fillRect(bx - 5, by - 11, bw + 10, 22);
+      ctx.strokeStyle = boss.enraged ? '#ef4444' : '#fde047';
+      ctx.strokeRect(bx - 5, by - 11, bw + 10, 22);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`☠ ${boss.name}${boss.enraged ? ' [โกรธ!]' : ''}`, W / 2, by - 2);
+      ctx.fillStyle = '#3f1d2e';
+      ctx.fillRect(bx, by + 2, bw, 6);
+      ctx.fillStyle = boss.type === 'clockboss' ? '#f59e0b' : (boss.enraged ? '#f97316' : '#ef4444');
+      ctx.fillRect(bx, by + 2, Math.max(0, bw * (boss.hp / boss.maxHp)), 6);
+    }
+
+    if (state.mode === 'playing') {
+      const mx = W - 64, my = 7;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillRect(mx, my, 56, 6);
+      ctx.fillStyle = '#fda4af';
+      ctx.fillRect(mx + Math.round((state.player.x / z.width) * 52), my + 1, 4, 4);
+    }
+
+    ctx.restore();
+  }
+
+  function drawBackgroundScenery(z) {
+    const cam = state.cameraX;
+    if (z.id === 'schoolyard') {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(315 - cam * 0.04, 124, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      ctx.beginPath(); ctx.arc(315 - cam * 0.04, 124, 36, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4c1d4f';
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath(); ctx.arc(i * 110 - (cam * 0.12) % 110, GROUND_Y + 8, 65, Math.PI, 0); ctx.fill();
+      }
+      const bxBase = -(cam * 0.35);
+      for (let b = 0; b < 3; b++) {
+        const bx = Math.round(bxBase + 40 + b * 275);
+        ctx.fillStyle = '#3b2447'; ctx.fillRect(bx, 92, 185, 102);
+        ctx.fillStyle = '#5b3256'; ctx.fillRect(bx - 4, 86, 193, 8);
+        if (b === 0) {
+          ctx.fillStyle = '#3b2447'; ctx.fillRect(bx + 74, 62, 38, 28);
+          ctx.fillStyle = '#fef9c3'; ctx.fillRect(bx + 86, 69, 14, 14);
+          ctx.fillStyle = '#1e1b4b'; ctx.fillRect(bx + 92, 71, 2, 6); ctx.fillRect(bx + 92, 76, 6, 1);
+        }
+        for (let wy = 104; wy <= 152; wy += 24) {
+          for (let wx = bx + 12; wx < bx + 170; wx += 23) {
+            ctx.fillStyle = '#fb923c'; ctx.fillRect(wx, wy, 13, 14);
+            ctx.fillStyle = '#fde68a'; ctx.fillRect(wx + 2, wy + 2, 4, 4);
+          }
+        }
+      }
+      for (let t = 0; t < 8; t++) {
+        const tx = Math.round(85 + t * 200 - cam * 0.65);
+        if (tx < -70 || tx > W + 70) continue;
+        ctx.fillStyle = '#451a03'; ctx.fillRect(tx, 144, 12, 50);
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(tx - 22, 112, 56, 34);
+        ctx.fillStyle = '#fbcfe8'; ctx.fillRect(tx - 14, 104, 40, 20);
+      }
+    } else if (z.id === 'library') {
+      // Arched Moonlit Windows
+      for (let w = 0; w < 6; w++) {
+        const wx = Math.round(60 + w * 185 - cam * 0.28);
+        if (wx < -60 || wx > W + 60) continue;
+        ctx.fillStyle = '#312e81';
+        ctx.fillRect(wx, 34, 48, 86);
+        ctx.fillStyle = '#93c5fd';
+        ctx.fillRect(wx + 4, 38, 40, 76);
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(wx + 23, 38, 2, 76);
+        ctx.fillRect(wx + 4, 72, 40, 2);
+      }
+      // Tall Retro Bookshelves (Midground)
+      const bookCols = ['#ef4444', '#3b82f6', '#eab308', '#22c55e', '#a855f7'];
+      for (let s = 0; s < 14; s++) {
+        const sx = Math.round(20 + s * 96 - cam * 0.55);
+        if (sx < -90 || sx > W + 40) continue;
+        ctx.fillStyle = '#451a03'; ctx.fillRect(sx, 86, 76, 108);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(sx + 4, 90, 68, 100);
+        for (let row = 0; row < 4; row++) {
+          const ry = 94 + row * 23;
+          ctx.fillStyle = '#291003'; ctx.fillRect(sx + 4, ry + 15, 68, 3);
+          for (let b = 0; b < 9; b++) {
+            ctx.fillStyle = bookCols[(s + row + b) % bookCols.length];
+            ctx.fillRect(sx + 7 + b * 7, ry + 2 + ((b + row) % 3), 5, 13 - ((b + row) % 3));
+          }
+        }
+      }
+      // Floating Golden Candles
+      for (let c = 0; c < 8; c++) {
+        const cx = Math.round((c * 75 + 25 - cam * 0.4) % (W + 40));
+        const cy = 54 + Math.sin(state.time * 2.5 + c) * 6;
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+        ctx.beginPath(); ctx.arc(cx, cy - 3, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef9c3'; ctx.fillRect(cx - 1, cy, 3, 7);
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(cx, cy - 3, 2, 3);
+      }
+    } else if (z.id === 'street') {
+      ctx.fillStyle = '#fef08a';
+      for (let s = 0; s < 30; s++) {
+        if ((Math.floor(state.time * 2) + s) % 4 !== 0) ctx.fillRect((s * 47 + 13) % W, (s * 29 + 9) % 85, 1, 1);
+      }
+      const cityX = -(cam * 0.25);
+      for (let i = 0; i < 12; i++) {
+        const x = Math.round(cityX + i * 68), h = 48 + (i * 23) % 52;
+        ctx.fillStyle = '#1e1b4b'; ctx.fillRect(x, GROUND_Y - h, 52, h);
+        ctx.fillStyle = '#fde047';
+        for (let wy = GROUND_Y - h + 8; wy < GROUND_Y - 12; wy += 12) {
+          ctx.fillRect(x + 8, wy, 6, 5); ctx.fillRect(x + 24, wy, 6, 5); ctx.fillRect(x + 38, wy, 6, 5);
+        }
+      }
+      const shopX = -(cam * 0.6);
+      for (let i = 0; i < 10; i++) {
+        const x = Math.round(shopX + i * 124);
+        if (x < -130 || x > W + 40) continue;
+        ctx.fillStyle = '#2e1065'; ctx.fillRect(x, 124, 98, 70);
+        for (let a = 0; a < 96; a += 12) {
+          ctx.fillStyle = (a / 12) % 2 === 0 ? '#e11d48' : '#fef2f2';
+          ctx.fillRect(x + a, 124, 12, 11);
+        }
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(x + 12, 144, 38, 28);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 70, 140, 10, 14);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 73, 144, 4, 6);
+      }
+    } else if (z.id === 'shrine') {
+      const mx = 295 - cam * 0.08;
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
+      ctx.beginPath(); ctx.arc(mx, 60, 44, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath(); ctx.arc(mx, 60, 27, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      for (let s = 0; s < 32; s++) ctx.fillRect((s * 53 + 7) % W, (s * 19 + 5) % 95, 1, 1);
+      for (let t = 0; t < 4; t++) {
+        const tx = Math.round(125 + t * 160 - cam * 0.55);
+        ctx.fillStyle = '#991b1b'; ctx.fillRect(tx, 102, 10, 92); ctx.fillRect(tx + 64, 102, 10, 92);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(tx - 14, 96, 102, 8); ctx.fillRect(tx - 8, 114, 90, 6);
+        ctx.fillStyle = '#181026'; ctx.fillRect(tx - 16, 93, 106, 4);
+      }
+    } else {
+      // Rooftop Clock Tower — Giant Crimson-Gold Moon + Rotating Clock Gears + Fence!
+      const mx = 260 - cam * 0.06;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+      ctx.beginPath(); ctx.arc(mx, 68, 56, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(mx, 68, 36, 0, Math.PI * 2); ctx.fill();
+      // Giant Clock Face overlay on moon
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(mx, 68, 32, 0, Math.PI * 2); ctx.stroke();
+      const handAng = state.clockBossDefeated ? state.time * 0.8 : -Math.PI / 6;
+      ctx.beginPath(); ctx.moveTo(mx, 68); ctx.lineTo(mx + Math.cos(handAng) * 20, 68 + Math.sin(handAng) * 20); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx, 68); ctx.lineTo(mx, 44); ctx.stroke();
+      ctx.lineWidth = 1;
+
+      // Rotating background gears
+      for (let g = 0; g < 4; g++) {
+        const gx = Math.round(95 + g * 195 - cam * 0.32);
+        const gy = 135 + (g % 2) * 24;
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.22)';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(gx, gy, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+      // Rooftop Wire Fence
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.fillRect(0, GROUND_Y - 26, W, 2);
+      for (let fx = -(Math.round(cam * 0.8) % 24); fx < W; fx += 24) {
+        ctx.fillRect(fx, GROUND_Y - 26, 2, 26);
+      }
+    }
+  }
+
+  function drawDrop(d) {
+    const m = MATERIALS[d.matId];
+    const dy = Math.round(d.y + Math.sin(d.bob) * 2.5);
+    const dx = Math.round(d.x);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.beginPath(); ctx.arc(dx, dy, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#181026';
+    ctx.beginPath(); ctx.arc(dx, dy, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = m.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(dx, dy, 6.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.font = '8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(m.icon, dx, dy + 3);
+  }
+
+  function drawSavePoint(sp) {
+    const x = sp.x - 14, y = sp.y - 40;
+    if (state.zoneId === 'shrine' || state.zoneId === 'rooftop') {
+      ctx.fillStyle = '#64748b'; ctx.fillRect(x + 6, y + 18, 16, 22); ctx.fillRect(x + 2, y + 8, 24, 10);
+      ctx.fillStyle = state.zoneId === 'rooftop' ? '#fde047' : '#38bdf8';
+      ctx.fillRect(x + 7, y + 10, 14, 6);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x, y + 4, 28, 5);
+    } else if (state.zoneId === 'library') {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(x, y + 18, 28, 22);
+      ctx.fillStyle = '#b45309'; ctx.fillRect(x - 2, y + 14, 32, 5);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 8, y + 6, 12, 8);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(x + 11, y + 8, 6, 4);
+    } else {
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(x, y, 28, 40);
+      ctx.fillStyle = '#e0f2fe'; ctx.fillRect(x + 3, y + 4, 22, 17);
+      ctx.fillStyle = '#f43f5e'; ctx.fillRect(x + 6, y + 7, 4, 6);
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 12, y + 7, 4, 6);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(x + 18, y + 7, 4, 6);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(x + 6, y + 16, 16, 3);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(x + 4, y + 27, 20, 8);
+    }
+  }
+
+  function drawPortal(pt) {
+    const pulse = 0.65 + Math.sin(state.time * 5) * 0.25;
+    const isGold = !!pt.requiresBoss1;
+    ctx.fillStyle = isGold ? `rgba(253, 224, 71, ${pulse * 0.42})` : `rgba(244, 114, 182, ${pulse * 0.35})`;
+    ctx.beginPath(); ctx.ellipse(pt.x, pt.y - 26, 16, 26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = isGold ? '#fde047' : '#fda4af';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(pt.x, pt.y - 26, 11, 20, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  function drawChest(ch) {
+    const opened = !!state.openedChests[ch.id];
+    const x = ch.x - 13, y = ch.y - 17;
+    ctx.fillStyle = '#181026'; ctx.fillRect(x - 1, y - 1, 28, 18);
+    ctx.fillStyle = opened ? '#78350f' : '#b45309'; ctx.fillRect(x, y + 5, 26, 11);
+    ctx.fillStyle = opened ? '#451a03' : '#f59e0b'; ctx.fillRect(x, y, 26, 6);
+    ctx.fillStyle = '#fde047'; ctx.fillRect(x + 10, y + 5, 6, 4);
+  }
+
+  function drawNpc(npc) {
+    const bob = Math.sin(state.time * 3 + npc.x) > 0.4 ? 1 : 0;
+    drawPixelSprite(ctx, NPC_SPRITES[npc.sprite], npc.x, npc.y + bob, 2, npc.flip);
+
+    const showQuest =
+      (npc.id === 'senpai' && (!state.quests.q1.accepted || (!state.quests.q1.completed && state.quests.q1.progress >= state.quests.q1.target))) ||
+      (npc.id === 'librarian' && (!state.quests.q_lib.accepted || (!state.quests.q_lib.completed && state.quests.q_lib.progress >= state.quests.q_lib.target))) ||
+      (npc.id === 'luckycat' && (!state.quests.q2.accepted || (!state.quests.q2.completed && state.quests.q2.progress >= state.quests.q2.target))) ||
+      (npc.id === 'mio' && countCraftableRecipes() > 0) ||
+      (npc.id === 'yui' && !state.clockBossDefeated);
+    if (showQuest) {
+      const qy = npc.y - 8 + Math.sin(state.time * 6) * 2.5;
+      const sym = npc.id === 'mio' ? '⚒' : '!';
+      ctx.fillStyle = '#181026'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
+      ctx.fillText(sym, npc.x + npc.w / 2 + 1, qy + 1);
+      ctx.fillStyle = npc.id === 'mio' ? '#38bdf8' : '#fde047';
+      ctx.fillText(sym, npc.x + npc.w / 2, qy);
+    }
+  }
+
+  function drawEnemy(e) {
+    const frame = Math.floor(e.anim) % 2;
+    const tint = e.hurtTimer > 0 ? '#ffffff' : null;
+    if (e.isBoss) {
+      if (e.bossPhase === 'telegraph' || e.enraged) {
+        ctx.strokeStyle = e.bossPhase === 'telegraph' ? '#ef4444' : 'rgba(249, 115, 22, 0.55)';
+        ctx.lineWidth = e.bossPhase === 'telegraph' ? 2.5 : 1.5;
+        ctx.strokeRect(e.x - 5, e.y - 5, e.w + 10, e.h + 10);
+        ctx.lineWidth = 1;
+      }
+      const sp = e.type === 'clockboss' ? ENEMY_SPRITES.clockboss0 : ENEMY_SPRITES.boss0;
+      drawPixelSprite(ctx, sp, e.x - 6, e.y - 4, 3, e.facing > 0, tint);
+    } else {
+      drawPixelSprite(ctx, ENEMY_SPRITES[`${e.type}${frame}`], e.x - 1, e.y, 2, e.facing > 0, tint);
+      if (e.hp < e.maxHp) {
+        ctx.fillStyle = '#181026'; ctx.fillRect(e.x, e.y - 6, e.w, 4);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(e.x, e.y - 6, Math.max(1, e.w * (e.hp / e.maxHp)), 4);
+      }
+    }
+  }
+
+  function drawMinaHat(x, y, flip) {
+    const hat = getHat();
+    if (!hat) return;
+    const hx = Math.round(x + (flip ? 7 : 6));
+    const hy = Math.round(y - 5);
+    if (hat.hatStyle === 'beret') {
+      ctx.fillStyle = '#181026'; ctx.fillRect(hx - 1, hy + 1, 20, 7);
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(hx, hy + 2, 18, 5);
+      ctx.fillStyle = '#fda4af'; ctx.fillRect(hx + 7, hy, 4, 3);
+    } else if (hat.hatStyle === 'catears') {
+      ctx.fillStyle = '#181026';
+      ctx.fillRect(hx + 1, hy - 1, 6, 7); ctx.fillRect(hx + 11, hy - 1, 6, 7);
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(hx + 2, hy, 4, 5); ctx.fillRect(hx + 12, hy, 4, 5);
+      ctx.fillStyle = '#fda4af';
+      ctx.fillRect(hx + 3, hy + 2, 2, 2); ctx.fillRect(hx + 13, hy + 2, 2, 2);
+    } else if (hat.hatStyle === 'crown') {
+      ctx.fillStyle = '#181026'; ctx.fillRect(hx + 1, hy, 16, 7);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(hx + 2, hy + 3, 14, 3);
+      ctx.fillRect(hx + 2, hy + 1, 3, 3);
+      ctx.fillRect(hx + 7, hy - 1, 4, 5);
+      ctx.fillRect(hx + 13, hy + 1, 3, 3);
+      ctx.fillStyle = '#f43f5e'; ctx.fillRect(hx + 8, hy + 3, 2, 2);
+    }
+  }
+
+  function drawPlayer() {
+    const p = state.player;
+    for (const ai of p.afterimages) {
+      ctx.globalAlpha = ai.alpha * 0.55;
+      drawPixelSprite(ctx, MINA_SPRITES.run0, ai.x - 5, ai.y, 2, ai.facing < 0, '#fda4af');
+    }
+    ctx.globalAlpha = 1;
+
+    if (p.invulnTimer > 0 && Math.floor(state.time * 18) % 2 === 0 && p.dashTimer <= 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    let sprite = MINA_SPRITES.idle0;
+    if (p.attackTimer > 0) sprite = MINA_SPRITES.attack;
+    else if (!p.grounded) sprite = MINA_SPRITES.jump;
+    else if (Math.abs(p.vx) > 12) sprite = Math.floor(p.animTime) % 2 === 0 ? MINA_SPRITES.run0 : MINA_SPRITES.run1;
+    else sprite = Math.floor(p.animTime) % 2 === 0 ? MINA_SPRITES.idle0 : MINA_SPRITES.idle1;
+
+    const flip = p.facing < 0;
+    drawPixelSprite(ctx, sprite, p.x - 5, p.y, 2, flip);
+    // Draw Crafted Hat on Mina's Head!
+    drawMinaHat(p.x - 5, p.y, flip);
+
+    const w = getWeapon();
+    const swordColor = w.color || '#d97706';
+
+    if (p.attackTimer > 0) {
+      const cx = p.x + p.w / 2 + p.facing * 14, cy = p.y + 20;
+      const r = p.comboStep === 3 ? 34 : 26;
+      ctx.strokeStyle = p.comboStep === 3 ? '#fde047' : (w.id === 'lunarkatana' ? '#fde047' : (w.id === 'sakurablade' ? '#f472b6' : '#ffffff'));
+      ctx.lineWidth = p.comboStep === 3 ? 5 : 4;
+      ctx.beginPath();
+      if (p.facing > 0) ctx.arc(cx, cy, r, -1.1, 0.9);
+      else ctx.arc(cx, cy, r, Math.PI - 0.9, Math.PI + 1.1);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      ctx.fillStyle = swordColor;
+      ctx.fillRect(Math.round(p.facing > 0 ? p.x + 18 : p.x - 20), Math.round(p.y + 18), 24, 4);
+    } else {
+      ctx.fillStyle = swordColor;
+      ctx.fillRect(Math.round(p.facing > 0 ? p.x + 18 : p.x), Math.round(p.y + 20), 4, 14);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawProjectile(pr) {
+    if (pr.kind === 'sakura') {
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y + 2), pr.w, pr.h - 4);
+      ctx.fillStyle = '#fff1f2'; ctx.fillRect(Math.round(pr.x + 4), Math.round(pr.y + 5), pr.w - 8, pr.h - 10);
+    } else if (pr.kind === 'capsule') {
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y), 10, 5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pr.x), Math.round(pr.y + 5), 10, 5);
+    } else if (pr.kind === 'flame') {
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(pr.x + 4, pr.y + 4, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(pr.x + 3), Math.round(pr.y + 3), 3, 3);
+    } else if (pr.kind === 'timeorb') {
+      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(pr.x + 5, pr.y + 5, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(Math.round(pr.x + 3), Math.round(pr.y + 3), 4, 4);
+    } else {
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(pr.x + 5, pr.y + 5, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(pr.x + 3), Math.round(pr.y + 3), 4, 4);
+    }
+  }
+
+  let lastInteractCue = '';
+  function syncTouchInteractCue(cueText) {
+    if (cueText === lastInteractCue || !ui.touchInteractBtn) return;
+    lastInteractCue = cueText;
+    if (cueText) {
+      ui.touchInteractBtn.textContent = cueText;
+      ui.touchInteractBtn.classList.add('ring-2', 'ring-[#fde047]', 'animate-pulse-soft');
+    } else {
+      ui.touchInteractBtn.textContent = '💬 คุย / เปิด';
+      ui.touchInteractBtn.classList.remove('ring-2', 'ring-[#fde047]', 'animate-pulse-soft');
+    }
+  }
+
+  function drawInteractPrompt() {
+    if (state.mode !== 'playing') { syncTouchInteractCue(''); return; }
+    const p = state.player, z = ZONES[state.zoneId];
+    const px = p.x + p.w / 2, pyBottom = p.y + p.h;
+    let label = null, cue = '', lx = px, ly = p.y - 14;
+
+    for (const ch of z.chests) {
+      if (!state.openedChests[ch.id] && Math.abs(px - ch.x) < 30 && Math.abs(pyBottom - ch.y) < 30) {
+        label = '[E] เปิดหีบสมบัติ'; cue = '📦 เปิดหีบ!'; lx = ch.x; ly = ch.y - 26;
+      }
+    }
+    for (const npc of z.npcs) {
+      if (Math.abs(px - (npc.x + npc.w / 2)) < 36) {
+        label = `[E] คุยกับ${npc.name}`; cue = `💬 ${npc.name.split(' ')[0]}`; lx = npc.x + npc.w / 2; ly = npc.y - 16;
+      }
+    }
+    if (z.savePoint && Math.abs(px - z.savePoint.x) < 34) {
+      label = '[E] พักฟื้น & เซฟ'; cue = '💾 พักฟื้น & เซฟ'; lx = z.savePoint.x; ly = z.savePoint.y - 48;
+    }
+    for (const pt of z.portals) {
+      if (pt.requiresBoss1 && !state.bossDefeated) continue;
+      if (Math.abs(px - pt.x) < 34) {
+        label = `[E] ${pt.label}`; cue = `🚪 ${pt.label}`; lx = pt.x; ly = pt.y - 56;
+      }
+    }
+    syncTouchInteractCue(cue);
+    if (!label) return;
+
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(label).width + 10;
+    const rx = Math.max(8, Math.min(z.width - tw - 8, lx - tw / 2));
+    ctx.fillStyle = 'rgba(15, 10, 30, 0.9)'; ctx.fillRect(Math.round(rx), Math.round(ly - 10), Math.round(tw), 13);
+    ctx.strokeStyle = '#fde047'; ctx.strokeRect(Math.round(rx), Math.round(ly - 10), Math.round(tw), 13);
+    ctx.fillStyle = '#fde047'; ctx.fillText(label, Math.round(rx + tw / 2), Math.round(ly - 1));
+  }
+
+  // =========================================================================
+  // 13. MAIN GAME LOOP
+  // =========================================================================
+  let lastTime = performance.now();
+  let hudSyncAcc = 0;
+
+  function tick(now) {
+    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    state.time += rawDt;
+
+    for (const pet of state.petals) {
+      pet.x += (pet.vx + Math.sin(state.time * 2 + pet.phase) * 8) * rawDt;
+      pet.y += pet.vy * rawDt;
+      if (pet.x < -4) pet.x = W + 4;
+      if (pet.y > H + 4) { pet.y = -4; pet.x = Math.random() * W; }
+    }
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.life -= rawDt; pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt; pt.vy += 180 * rawDt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.life -= rawDt; pop.y += pop.vy * rawDt;
+      if (pop.life <= 0) state.popups.splice(i, 1);
+    }
+    if (state.shakeTime > 0) state.shakeTime -= rawDt;
+
+    if (state.mode === 'dialogue') {
+      const cur = state.dialogueQueue[state.dialogueIndex];
+      if (cur && state.dialogueShownChars < cur.text.length) {
+        const prevSlot = Math.floor(state.dialogueShownChars / 5);
+        state.dialogueShownChars = Math.min(cur.text.length, state.dialogueShownChars + rawDt * 46);
+        if (Math.floor(state.dialogueShownChars / 5) !== prevSlot) {
+          audio.voice(cur.portrait);
+        }
+        renderDialogueStep();
+      }
+      if (justPressed('interact') || justPressed('jump') || justPressed('attack')) advanceDialogue();
+    } else if (state.mode === 'playing') {
+      if (state.hitStop > 0) state.hitStop -= rawDt;
+      else updatePlaying(rawDt);
+      hudSyncAcc += rawDt;
+      if (hudSyncAcc > 0.2) { hudSyncAcc = 0; updateHud(); }
+    }
+
+    for (const k in keys) prevKeys[k] = keys[k];
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  // =========================================================================
+  // 14. INPUT & MULTI-TOUCH GAMEPAD BINDINGS
+  // =========================================================================
+  const KEY_MAP = {
+    ArrowLeft: 'left', KeyA: 'left',
+    ArrowRight: 'right', KeyD: 'right',
+    ArrowDown: 'down', KeyS: 'down',
+    ArrowUp: 'jump', KeyW: 'jump', Space: 'jump',
+    KeyJ: 'attack', KeyZ: 'attack',
+    KeyK: 'skill', KeyX: 'skill',
+    KeyU: 'tempest', KeyC: 'tempest',
+    KeyL: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
+    KeyE: 'interact', Enter: 'interact',
+    KeyH: 'heal',
+  };
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape') { closeModal(); return; }
+    if (e.code === 'KeyI' && state.mode === 'playing') { openBagModal(); return; }
+    if (e.code === 'KeyQ' && state.mode === 'playing') { openQuestModal(); return; }
+    if (e.code === 'KeyV' && state.mode === 'playing') { openCraftModal(); return; }
+    const mapped = KEY_MAP[e.code];
+    if (mapped) {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      keys[mapped] = true;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const mapped = KEY_MAP[e.code];
+    if (mapped) keys[mapped] = false;
+  });
+
+  const btnByKey = {};
+  document.querySelectorAll('[data-key]').forEach(btn => { btnByKey[btn.getAttribute('data-key')] = btn; });
+
+  const activeTouchPointers = new Map();
+  function syncTouchVisuals() {
+    const heldKeys = new Set(activeTouchPointers.values());
+    for (const k in btnByKey) btnByKey[k].classList.toggle('pressed', heldKeys.has(k));
+  }
+  function setPointerKey(pointerId, newKey) {
+    const prevKey = activeTouchPointers.get(pointerId);
+    if (prevKey === newKey) return;
+    if (newKey) activeTouchPointers.set(pointerId, newKey);
+    else activeTouchPointers.delete(pointerId);
+    const heldKeys = new Set(activeTouchPointers.values());
+    if (prevKey && !heldKeys.has(prevKey)) keys[prevKey] = false;
+    if (newKey) keys[newKey] = true;
+    syncTouchVisuals();
+  }
+
+  if (ui.dpadLR) {
+    const pickLR = (clientX) => {
+      const rect = ui.dpadLR.getBoundingClientRect();
+      return clientX < rect.left + rect.width / 2 ? 'left' : 'right';
+    };
+    ui.dpadLR.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); audio.init();
+      try { ui.dpadLR.setPointerCapture(ev.pointerId); } catch (_) {}
+      setPointerKey(ev.pointerId, pickLR(ev.clientX));
+    });
+    ui.dpadLR.addEventListener('pointermove', (ev) => {
+      if (!activeTouchPointers.has(ev.pointerId)) return;
+      ev.preventDefault(); setPointerKey(ev.pointerId, pickLR(ev.clientX));
+    });
+    const endLR = (ev) => {
+      if (!activeTouchPointers.has(ev.pointerId)) return;
+      ev.preventDefault(); setPointerKey(ev.pointerId, null);
+    };
+    ui.dpadLR.addEventListener('pointerup', endLR);
+    ui.dpadLR.addEventListener('pointercancel', endLR);
+  }
+
+  document.querySelectorAll('[data-key]').forEach(btn => {
+    const k = btn.getAttribute('data-key');
+    if (k === 'left' || k === 'right') return;
+    btn.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); audio.init();
+      try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
+      setPointerKey(ev.pointerId, k);
+    });
+    const release = (ev) => {
+      if (!activeTouchPointers.has(ev.pointerId)) return;
+      ev.preventDefault(); setPointerKey(ev.pointerId, null);
+    };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+  });
+
+  window.addEventListener('blur', () => {
+    activeTouchPointers.clear();
+    for (const k in keys) keys[k] = false;
+    syncTouchVisuals();
+  });
+
+  if (hasSave()) ui.btnContinue.classList.remove('hidden');
+
+  ui.btnStartNew.addEventListener('click', () => {
+    audio.init();
+    state.player = makeInitialPlayer();
+    state.quests = makeInitialQuests();
+    state.storyFlags = makeInitialStoryFlags();
+    state.openedChests = {};
+    state.bossDefeated = false;
+    state.clockBossDefeated = false;
+    ui.titleOverlay.classList.add('hidden');
+    state.mode = 'playing';
+    enterZone('schoolyard', 82, true);
+    audio.startBgm();
+    triggerPrologueCutscene();
+  });
+
+  ui.btnContinue.addEventListener('click', () => {
+    audio.init();
+    if (loadGame()) {
+      ui.titleOverlay.classList.add('hidden');
+      state.mode = 'playing';
+      audio.startBgm();
+    }
+  });
+
+  ui.dlgNextBtn.addEventListener('click', advanceDialogue);
+  ui.dlgSkipBtn.addEventListener('click', finishDialogue);
+  ui.modalCloseBtn.addEventListener('click', closeModal);
+  ui.btnCraft.addEventListener('click', () => { if (state.mode === 'playing') openCraftModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnStory.addEventListener('click', () => { if (state.mode === 'playing') openStoryModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnBag.addEventListener('click', () => { if (state.mode === 'playing') openBagModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnQuest.addEventListener('click', () => { if (state.mode === 'playing') openQuestModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnAudio.addEventListener('click', () => audio.toggle());
+  ui.btnJukebox.addEventListener('click', () => {
+    if (state.mode === 'modal') closeModal();
+    else if (state.mode === 'playing' || state.mode === 'title') openSoundStudioModal();
+  });
+  ui.btnCrt.addEventListener('click', () => {
+    state.crtOn = !state.crtOn;
+    ui.crtLayer.classList.toggle('hidden', !state.crtOn);
+    ui.btnCrt.textContent = state.crtOn ? '📺 CRT' : '📺 ปิด CRT';
+  });
+  ui.btnPad.addEventListener('click', () => {
+    state.padVisible = !state.padVisible;
+    ui.touchControls.classList.toggle('hidden', !state.padVisible);
+  });
+
+  window.addEventListener('themechange', () => render());
+
+  enterZone('schoolyard', 82, true);
+  updateHud();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
