@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Sakura Chronicle — 2D Retro Side-Scrolling RPG</title>
   <meta name="description" content="Sakura Chronicle — เกมเรโทร 16-bit แนว 2D Side-Scrolling Action-RPG ผจญภัย 5 ด่าน ระบบดรอปของ คราฟอุปกรณ์ และดนตรี Chiptune 5 แชนเนล" />
   <meta name="theme-color" content="#0d091a" />
@@ -67,21 +67,302 @@
       100% { opacity: 0; transform: translateY(-6px); }
     }
     .chapter-anim { animation: chapterFade 3.4s ease forwards; }
+    /* Mobile Fullscreen Mode with Floating On-Screen Controls */
+    body.fs-mode {
+      padding: 0 !important;
+      margin: 0 !important;
+      overflow: hidden !important;
+      background: #090614 !important;
+      height: 100vh;
+      height: 100dvh;
+    }
+    body.fs-mode #gameShell {
+      position: fixed;
+      inset: 0;
+      max-width: none;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background: #090614;
+      overflow: hidden;
+    }
+    body.fs-mode #gameShell > * { margin-top: 0 !important; }
+    body.fs-mode #viewportSection {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      background: #090614;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.fs-mode #viewportInner {
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      width: min(100vw, calc(100dvh * 16 / 9));
+      height: min(100dvh, calc(100vw * 9 / 16));
+      max-width: 100%;
+      max-height: 100%;
+    }
+    @media (orientation: portrait) {
+      body.fs-mode #viewportSection {
+        align-items: flex-start;
+        padding-top: max(64px, calc(env(safe-area-inset-top) + 56px));
+      }
+    }
+    /* Overlays expand to full viewport in fullscreen so modals/dialogue are spacious even on portrait phones */
+    body.fs-mode #titleOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 65;
+      overflow-y: auto;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    }
+    body.fs-mode #modalOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    }
+    body.fs-mode #dialogueOverlay {
+      position: fixed;
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 70;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    body.fs-mode #chapterBanner {
+      position: fixed;
+      top: max(56px, calc(env(safe-area-inset-top) + 50px));
+      left: 0;
+      right: 0;
+      z-index: 55;
+    }
+    /* Floating Mobile HUD Header */
+    body.fs-mode #gameHeader {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: nowrap;
+      gap: 6px;
+      pointer-events: none;
+    }
+    body.fs-mode #gameHeader .fs-hud-left {
+      pointer-events: auto;
+      background: rgba(18, 11, 36, 0.76);
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(253, 164, 175, 0.35);
+      border-radius: 12px;
+      padding: 4px 8px;
+      gap: 8px;
+      max-width: 56vw;
+    }
+    body.fs-mode #gameHeader .fs-portrait {
+      width: 34px;
+      height: 34px;
+    }
+    body.fs-mode #gameHeader .fs-portrait canvas {
+      width: 30px;
+      height: 30px;
+    }
+    body.fs-mode #gameHeader .fs-hide-in-fs { display: none !important; }
+    body.fs-mode #gameHeader .fs-hud-right {
+      pointer-events: auto;
+      justify-content: flex-end;
+      gap: 4px;
+      max-width: 46vw;
+    }
+    body.fs-mode #gameHeader .fs-hud-right button {
+      padding: 5px 7px;
+      min-width: 32px;
+      min-height: 32px;
+      border-radius: 10px;
+      background: rgba(18, 11, 36, 0.78);
+      backdrop-filter: blur(5px);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.fs-mode #gameHeader #btnCraft {
+      background: rgba(217, 119, 6, 0.88);
+      border-color: #fcd34d;
+    }
+    body.fs-mode #gameHeader #btnFullscreen {
+      background: rgba(225, 29, 72, 0.85);
+      border-color: #fda4af;
+    }
+    body.fs-mode #gameHeader .tb-label { display: none; }
+    body.fs-mode #gameHeader .fs-secondary { display: none; }
+    body.fs-mode #gameHeader #btnFsMore { display: inline-flex; }
+    @media (max-width: 560px) {
+      body.fs-mode #gameHeader .fs-sm-secondary { display: none; }
+      body.fs-mode #gameHeader .fs-hud-left { max-width: 58vw; }
+    }
+    body.fs-mode.fs-menu-open #gameHeader .fs-hud-right {
+      max-width: min(92vw, 340px);
+      background: rgba(18, 11, 36, 0.94);
+      border: 1px solid rgba(253, 164, 175, 0.5);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    body.fs-mode.fs-menu-open #gameHeader .fs-secondary,
+    body.fs-mode.fs-menu-open #gameHeader .fs-sm-secondary {
+      display: inline-flex;
+    }
+    body.fs-mode.fs-menu-open #gameHeader .fs-secondary .tb-label,
+    body.fs-mode.fs-menu-open #gameHeader .fs-sm-secondary .tb-label {
+      display: inline;
+      margin-left: 4px;
+    }
+    body.fs-mode #gameFooter { display: none !important; }
+    /* Floating Translucent Mobile On-Screen Gamepad */
+    body.fs-mode #touchControls:not(.hidden) {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      pointer-events: none;
+      gap: 0;
+      transition: opacity 0.16s ease;
+    }
+    body.fs-mode.fs-controls-hidden #touchControls {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    body.fs-mode.fs-controls-hidden #touchControls .touch-btn,
+    body.fs-mode.fs-controls-hidden #touchControls #dpadLR {
+      pointer-events: none !important;
+    }
+    body.fs-mode #touchControls .touch-btn,
+    body.fs-mode #touchControls #dpadLR {
+      pointer-events: auto;
+    }
+    body.fs-mode #touchControls .touch-btn {
+      opacity: 0.84;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+    }
+    body.fs-mode #touchControls .touch-btn:active,
+    body.fs-mode #touchControls .touch-btn.pressed {
+      opacity: 1;
+      transform: scale(0.93);
+      filter: brightness(1.22);
+    }
+    body.fs-mode #touchQuickBar {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 42;
+      border: none;
+      padding: 0;
+      pointer-events: none;
+      max-width: calc(100vw - 320px);
+    }
+    body.fs-mode #touchQuickBar .touch-btn {
+      height: 36px;
+      border-radius: 9999px;
+    }
+    @media (max-width: 640px) {
+      body.fs-mode #touchQuickBar {
+        position: static;
+        transform: none;
+        max-width: none;
+        margin-bottom: 10px;
+      }
+    }
+    body.fs-mode #dpadLR {
+      background: rgba(15, 10, 30, 0.5);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      backdrop-filter: blur(4px);
+      border-radius: 9999px;
+      padding: 5px;
+      gap: 8px;
+    }
+    body.fs-mode #dpadLR .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 9999px;
+      background: rgba(38, 28, 69, 0.72);
+      border-color: rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+    }
+    body.fs-mode #touchControls [data-key="down"] {
+      height: 32px;
+      border-radius: 9999px;
+      background: rgba(38, 28, 69, 0.68);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #e2e8f0;
+    }
+    body.fs-mode #touchControls [data-key="dash"],
+    body.fs-mode #touchControls [data-key="skill"] {
+      width: 54px;
+      height: 54px;
+      border-radius: 9999px;
+    }
+    body.fs-mode #touchControls [data-key="dash"] { background: rgba(124, 58, 237, 0.76); }
+    body.fs-mode #touchControls [data-key="skill"] { background: rgba(2, 132, 199, 0.76); }
+    body.fs-mode #touchControls [data-key="jump"] {
+      width: 60px;
+      height: 60px;
+      border-radius: 9999px;
+      background: rgba(37, 99, 235, 0.78);
+    }
+    body.fs-mode #touchControls [data-key="attack"] {
+      width: 72px;
+      height: 72px;
+      border-radius: 9999px;
+      background: rgba(225, 29, 72, 0.82);
+      border-width: 2.5px;
+      box-shadow: 0 4px 18px rgba(225, 29, 72, 0.48);
+    }
+    @media (min-width: 720px) {
+      body.fs-mode #dpadLR .touch-btn { width: 64px; height: 64px; }
+      body.fs-mode #touchControls [data-key="jump"] { width: 66px; height: 66px; }
+      body.fs-mode #touchControls [data-key="attack"] { width: 78px; height: 78px; }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-2 sm:p-4 min-h-screen">
-  <div class="max-w-5xl mx-auto space-y-3">
+  <div id="gameShell" class="max-w-5xl mx-auto space-y-3">
 
     <!-- Top Retro RPG Status Bar -->
-    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="relative w-12 h-12 rounded-lg border-2 border-[var(--border)] bg-[#1f1633] flex items-center justify-center shrink-0 overflow-hidden">
+    <header id="gameHeader" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="fs-hud-left flex items-center gap-3 min-w-0">
+        <div class="fs-portrait relative w-12 h-12 rounded-lg border-2 border-[var(--border)] bg-[#1f1633] flex items-center justify-center shrink-0 overflow-hidden">
           <canvas id="portraitCanvas" width="16" height="16" class="pixel w-11 h-11"></canvas>
           <span id="hudLevelBadge" class="absolute -bottom-0.5 -right-0.5 px-1 text-xs font-bold bg-[#f43f5e] text-white rounded-tl">Lv1</span>
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">มีนา · Sakura Chronicle</h1>
+            <h1 class="fs-hide-in-fs text-sm sm:text-base font-bold tracking-tight truncate">มีนา · Sakura Chronicle</h1>
             <span id="hudZone" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)]">ลานโรงเรียนยามเย็น</span>
             <span id="hudChapter" class="text-xs px-2 py-0.5 rounded-full bg-[#e11d48]/15 text-[#fb7185] border border-[#fb7185]/30 font-semibold">บทที่ 1</span>
           </div>
@@ -100,40 +381,42 @@
               </div>
               <span id="hudMpText" class="tabular-nums text-[var(--muted-foreground)]">50/50</span>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="fs-hide-in-fs flex items-center gap-1.5">
               <span class="font-bold text-[#facc15]">EXP</span>
               <div class="w-16 sm:w-20 h-2 rounded-sm bg-black/40 border border-[var(--border)] overflow-hidden">
                 <div id="hudExpBar" class="h-full bg-gradient-to-r from-[#ca8a04] to-[#fde047] transition-all duration-150" style="width:0%"></div>
               </div>
             </div>
             <span id="hudGold" class="font-bold text-[#f59e0b] tabular-nums">💰 20G</span>
-            <span id="hudPotions" class="text-[var(--muted-foreground)] tabular-nums">🍓 x2</span>
+            <span id="hudPotions" class="fs-hide-in-fs text-[var(--muted-foreground)] tabular-nums">🍓 x2</span>
           </div>
         </div>
       </div>
 
       <!-- Toolbar Buttons -->
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <button id="btnCraft" class="relative px-2.5 py-1.5 rounded-lg bg-[#d97706] hover:opacity-90 text-white border border-[#fcd34d] font-bold cursor-pointer">
-          ⚒️ คราฟของ
+      <div id="toolbarBar" class="fs-hud-right flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btnCraft" title="คราฟอุปกรณ์ [V]" class="relative px-2.5 py-1.5 rounded-lg bg-[#d97706] hover:opacity-90 text-white border border-[#fcd34d] font-bold cursor-pointer">
+          ⚒️<span class="tb-label"> คราฟของ</span>
           <span id="craftBadge" class="hidden absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#e11d48] text-white text-xs leading-4 text-center font-bold">!</span>
         </button>
-        <button id="btnBag" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎒 กระเป๋า</button>
-        <button id="btnMap" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🗺️ แผนที่</button>
-        <button id="btnBestiary" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📒 สมุดมอน</button>
-        <button id="btnStyle" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">👗 ชุด/ผู้ช่วย</button>
-        <button id="btnStory" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📖 เนื้อเรื่อง</button>
-        <button id="btnQuest" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📜 เควสต์</button>
-        <button id="btnAudio" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🔊 เสียง</button>
-        <button id="btnJukebox" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎵 เพลง</button>
-        <button id="btnCrt" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📺 CRT</button>
-        <button id="btnPad" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎮 จอย</button>
+        <button id="btnBag" title="กระเป๋า [I]" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎒<span class="tb-label"> กระเป๋า</span></button>
+        <button id="btnMap" title="แผนที่ & วาร์ปด่วน [M]" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🗺️<span class="tb-label"> แผนที่</span></button>
+        <button id="btnBestiary" title="สมุดมอนสเตอร์ [B]" class="fs-sm-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📒<span class="tb-label"> สมุดมอน</span></button>
+        <button id="btnStyle" title="ชุด & ผู้ช่วย [T]" class="fs-sm-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">👗<span class="tb-label"> ชุด/ผู้ช่วย</span></button>
+        <button id="btnStory" title="เนื้อเรื่อง" class="fs-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📖<span class="tb-label"> เนื้อเรื่อง</span></button>
+        <button id="btnQuest" title="เควสต์ [Q]" class="fs-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📜<span class="tb-label"> เควสต์</span></button>
+        <button id="btnAudio" title="เปิด/ปิดเสียง" class="fs-sm-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🔊<span class="tb-label"> เสียง</span></button>
+        <button id="btnJukebox" title="ตู้เพลง 16-bit" class="fs-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎵<span class="tb-label"> เพลง</span></button>
+        <button id="btnCrt" title="ฟิลเตอร์ CRT" class="fs-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">📺<span class="tb-label"> CRT</span></button>
+        <button id="btnPad" title="แสดง/ซ่อนปุ่มจอย" class="fs-secondary px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-medium cursor-pointer">🎮<span class="tb-label"> จอย</span></button>
+        <button id="btnFsMore" title="เมนูเพิ่มเติม" class="hidden px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] hover:opacity-90 border border-[var(--border)] font-bold cursor-pointer">☰</button>
+        <button id="btnFullscreen" title="โหมดเต็มจอมือถือ [F]" class="px-2.5 py-1.5 rounded-lg bg-[#7c3aed] hover:opacity-90 text-white border border-[#c4b5fd] font-bold cursor-pointer">⛶<span class="tb-label"> เต็มจอ</span></button>
       </div>
     </header>
 
     <!-- Main Game Viewport -->
-    <section class="relative w-full rounded-xl overflow-hidden border-2 border-[var(--border)] bg-[#0f0b1e] pixel-border">
-      <div class="relative w-full" style="aspect-ratio: 16 / 9;">
+    <section id="viewportSection" class="relative w-full rounded-xl overflow-hidden border-2 border-[var(--border)] bg-[#0f0b1e] pixel-border">
+      <div id="viewportInner" class="relative w-full" style="aspect-ratio: 16 / 9;">
         <canvas id="gameCanvas" width="400" height="225" class="pixel block w-full h-full"></canvas>
         <div id="crtLayer" class="crt-overlay absolute inset-0"></div>
 
@@ -161,6 +444,9 @@
             </button>
             <button id="btnContinue" class="hidden px-4 py-2.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white font-bold text-sm border-2 border-[#93c5fd] shadow-lg cursor-pointer">
               💾 เล่นต่อจากเซฟ
+            </button>
+            <button id="btnStartFullscreen" class="px-4 py-2.5 rounded-lg bg-[#7c3aed] hover:bg-[#6d28d9] text-white font-bold text-sm border-2 border-[#c4b5fd] shadow-lg cursor-pointer">
+              ⛶ โหมดเต็มจอมือถือ
             </button>
           </div>
           <div class="mt-4 text-xs text-[#cbd5e1] flex flex-wrap justify-center gap-x-3 gap-y-1">
@@ -214,7 +500,7 @@
     <!-- On-Screen Touch / Retro Gamepad (Two-Thumb Ergonomic Layout) -->
     <section id="touchControls" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-3">
       <!-- Top Quick Action Bar -->
-      <div class="flex items-center justify-center flex-wrap gap-2 pb-2 border-b border-[var(--border)]">
+      <div id="touchQuickBar" class="flex items-center justify-center flex-wrap gap-2 pb-2 border-b border-[var(--border)]">
         <button id="touchInteractBtn" data-key="interact" class="touch-btn px-3.5 h-9 rounded-full bg-[#d97706] text-white border-2 border-[#fcd34d] font-bold text-xs flex items-center gap-1 cursor-pointer">
           💬 คุย / เปิด
         </button>
@@ -270,7 +556,7 @@
     </section>
 
     <!-- Compact Key Guide & Active Quest Strip -->
-    <footer class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+    <footer id="gameFooter" class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
       <div id="activeQuestBanner" class="font-medium text-[var(--foreground)]">
         ⭐ เป้าหมาย: เดินไปคุยกับรุ่นพี่เร็นหน้าโรงเรียน (กด E)
       </div>
@@ -287,6 +573,7 @@
         <span><b>M</b> แผนที่</span>
         <span><b>B</b> สมุดมอน</span>
         <span><b>T</b> ชุด/ผู้ช่วย</span>
+        <span><b>F</b> เต็มจอ</span>
       </div>
     </footer>
   </div>
@@ -361,6 +648,9 @@
     btnJukebox: document.getElementById('btnJukebox'),
     btnCrt: document.getElementById('btnCrt'),
     btnPad: document.getElementById('btnPad'),
+    btnFsMore: document.getElementById('btnFsMore'),
+    btnFullscreen: document.getElementById('btnFullscreen'),
+    btnStartFullscreen: document.getElementById('btnStartFullscreen'),
   };
 
   // =========================================================================
@@ -516,13 +806,13 @@
     updateButtonLabel() {
       if (!ui.btnAudio) return;
       if (!this.enabled) {
-        ui.btnAudio.textContent = '🔇 ปิดเสียง';
+        ui.btnAudio.innerHTML = '🔇<span class="tb-label"> ปิดเสียง</span>';
         ui.btnAudio.classList.remove('ring-2', 'ring-[#fde047]');
       } else if (!this.unlocked) {
-        ui.btnAudio.textContent = '🔔 แตะเปิดเสียง';
+        ui.btnAudio.innerHTML = '🔔<span class="tb-label"> แตะเปิดเสียง</span>';
         ui.btnAudio.classList.add('ring-2', 'ring-[#fde047]');
       } else {
-        ui.btnAudio.textContent = '🔊 เสียง: เปิด';
+        ui.btnAudio.innerHTML = '🔊<span class="tb-label"> เสียง: เปิด</span>';
         ui.btnAudio.classList.remove('ring-2', 'ring-[#fde047]');
       }
     }
@@ -2040,6 +2330,7 @@
     time: 0,
     crtOn: true,
     padVisible: true,
+    fullscreen: false,
     craftTab: 'weapon',
     dialogueQueue: [],
     dialogueIndex: 0,
@@ -4899,6 +5190,7 @@
     }
 
     for (const k in keys) prevKeys[k] = keys[k];
+    if (state.fullscreen && lastFsUiMode !== state.mode) syncFullscreenUi();
     render();
     requestAnimationFrame(tick);
   }
@@ -4920,7 +5212,12 @@
   };
 
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') { closeModal(); return; }
+    if (e.code === 'Escape') {
+      if (state.mode === 'modal') closeModal();
+      else if (state.fullscreen) exitFullscreen();
+      return;
+    }
+    if (e.code === 'KeyF' && (state.mode === 'playing' || state.mode === 'title')) { toggleFullscreen(); return; }
     if (e.code === 'KeyI' && state.mode === 'playing') { openBagModal(); return; }
     if (e.code === 'KeyQ' && state.mode === 'playing') { openQuestModal(); return; }
     if (e.code === 'KeyV' && state.mode === 'playing') { openCraftModal(); return; }
@@ -5040,30 +5337,100 @@
     }
   });
 
+  // Fullscreen Mode Controller (Mobile On-Screen Overlay Layout)
+  let enteredNativeFs = false;
+  let lastFsUiMode = '';
+
+  function syncFullscreenUi() {
+    document.body.classList.toggle('fs-controls-hidden', state.fullscreen && state.mode !== 'playing');
+    lastFsUiMode = state.mode;
+  }
+
+  function closeFsMenu() {
+    document.body.classList.remove('fs-menu-open');
+  }
+
+  function enterFullscreen() {
+    state.fullscreen = true;
+    document.body.classList.add('fs-mode');
+    closeFsMenu();
+    state.padVisible = true;
+    ui.touchControls.classList.remove('hidden');
+    if (ui.btnFullscreen) ui.btnFullscreen.innerHTML = '✕<span class="tb-label"> ออกเต็มจอ</span>';
+    if (ui.btnStartFullscreen) ui.btnStartFullscreen.textContent = '✕ ออกจากเต็มจอ';
+    clearAllInputs(true);
+    syncFullscreenUi();
+    try {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        const p = req.call(el);
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function exitFullscreen() {
+    state.fullscreen = false;
+    enteredNativeFs = false;
+    document.body.classList.remove('fs-mode', 'fs-menu-open', 'fs-controls-hidden');
+    if (ui.btnFullscreen) ui.btnFullscreen.innerHTML = '⛶<span class="tb-label"> เต็มจอ</span>';
+    if (ui.btnStartFullscreen) ui.btnStartFullscreen.textContent = '⛶ โหมดเต็มจอมือถือ';
+    ui.touchControls.classList.toggle('hidden', !state.padVisible);
+    clearAllInputs(true);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      if (screen.orientation && typeof screen.orientation.unlock === 'function') screen.orientation.unlock();
+    } catch (_) {}
+  }
+
+  function toggleFullscreen() {
+    if (state.fullscreen) exitFullscreen();
+    else enterFullscreen();
+  }
+
+  const onNativeFsChange = () => {
+    const isNative = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    if (isNative) enteredNativeFs = true;
+    else if (enteredNativeFs && state.fullscreen) exitFullscreen();
+  };
+  document.addEventListener('fullscreenchange', onNativeFsChange);
+  document.addEventListener('webkitfullscreenchange', onNativeFsChange);
+
   ui.dlgNextBtn.addEventListener('click', advanceDialogue);
   ui.dlgSkipBtn.addEventListener('click', finishDialogue);
   ui.modalCloseBtn.addEventListener('click', closeModal);
-  ui.btnCraft.addEventListener('click', () => { if (state.mode === 'playing') openCraftModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnMap.addEventListener('click', () => { if (state.mode === 'playing') openWorldMapModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnBestiary.addEventListener('click', () => { if (state.mode === 'playing') openBestiaryModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnStyle.addEventListener('click', () => { if (state.mode === 'playing') openStyleModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnStory.addEventListener('click', () => { if (state.mode === 'playing') openStoryModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnBag.addEventListener('click', () => { if (state.mode === 'playing') openBagModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnQuest.addEventListener('click', () => { if (state.mode === 'playing') openQuestModal(); else if (state.mode === 'modal') closeModal(); });
-  ui.btnAudio.addEventListener('click', () => audio.toggle());
+  ui.btnCraft.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openCraftModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnMap.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openWorldMapModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnBestiary.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openBestiaryModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnStyle.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openStyleModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnStory.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openStoryModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnBag.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openBagModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnQuest.addEventListener('click', () => { closeFsMenu(); if (state.mode === 'playing') openQuestModal(); else if (state.mode === 'modal') closeModal(); });
+  ui.btnAudio.addEventListener('click', () => { closeFsMenu(); audio.toggle(); });
   ui.btnJukebox.addEventListener('click', () => {
+    closeFsMenu();
     if (state.mode === 'modal') closeModal();
     else if (state.mode === 'playing' || state.mode === 'title') openSoundStudioModal();
   });
   ui.btnCrt.addEventListener('click', () => {
+    closeFsMenu();
     state.crtOn = !state.crtOn;
     ui.crtLayer.classList.toggle('hidden', !state.crtOn);
-    ui.btnCrt.textContent = state.crtOn ? '📺 CRT' : '📺 ปิด CRT';
+    ui.btnCrt.innerHTML = state.crtOn ? '📺<span class="tb-label"> CRT</span>' : '📺<span class="tb-label"> ปิด CRT</span>';
   });
   ui.btnPad.addEventListener('click', () => {
+    closeFsMenu();
     state.padVisible = !state.padVisible;
     ui.touchControls.classList.toggle('hidden', !state.padVisible);
   });
+  if (ui.btnFsMore) ui.btnFsMore.addEventListener('click', () => document.body.classList.toggle('fs-menu-open'));
+  if (ui.btnFullscreen) ui.btnFullscreen.addEventListener('click', toggleFullscreen);
+  if (ui.btnStartFullscreen) ui.btnStartFullscreen.addEventListener('click', toggleFullscreen);
 
   window.addEventListener('themechange', () => render());
 
